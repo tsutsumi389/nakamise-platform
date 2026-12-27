@@ -16,6 +16,7 @@ type product struct {
 }
 
 type shop struct {
+	owner       string // 持ち主の姓
 	name        string
 	description string
 	category    string
@@ -28,7 +29,7 @@ type shop struct {
 // 店舗も商品も架空のもの。
 var shops = []shop{
 	{
-		name: "うつわ まるよし", description: "毎日の食卓で使ううつわを扱う店です。", category: "食器",
+		owner: "丸吉", name: "うつわ まるよし", description: "毎日の食卓で使ううつわを扱う店です。", category: "食器",
 		tax: catalogv1.TaxCategory_TAX_CATEGORY_STANDARD, shippingFee: 800, freeFrom: 8000,
 		products: []product{
 			{"chawan", "波もようの茶碗", "手になじむ大きさの茶碗です。\n直径12cm、高さ6cm。電子レンジと食洗機で使えます。", []sku{{"白", 1800, 24}, {"藍", 1980, 3}}},
@@ -37,7 +38,7 @@ var shops = []shop{
 		},
 	},
 	{
-		name: "布もの 花川", description: "手ぬぐいと、布で包む道具の店です。", category: "布もの",
+		owner: "花川", name: "布もの 花川", description: "手ぬぐいと、布で包む道具の店です。", category: "布もの",
 		tax: catalogv1.TaxCategory_TAX_CATEGORY_STANDARD, shippingFee: 300, freeFrom: 5000,
 		products: []product{
 			{"tenugui", "輪つなぎの手ぬぐい", "綿100%。使うほどやわらかくなります。\n約34cm×90cm。", []sku{{"赤", 1200, 40}}},
@@ -46,7 +47,7 @@ var shops = []shop{
 		},
 	},
 	{
-		name: "菓子舗 ひさご", description: "焼き菓子と干菓子の店です。", category: "菓子",
+		owner: "瓢", name: "菓子舗 ひさご", description: "焼き菓子と干菓子の店です。", category: "菓子",
 		tax: catalogv1.TaxCategory_TAX_CATEGORY_REDUCED, shippingFee: 600, freeFrom: 0,
 		products: []product{
 			{"dorayaki", "つぶあんのどら焼き", "厚めの生地で、つぶあんをはさみました。\n賞味期限は製造から5日です。\n原材料に小麦、卵を含みます。", []sku{{"5個入り", 1300, 18}, {"10個入り", 2500, 6}}},

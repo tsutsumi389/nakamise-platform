@@ -26,7 +26,7 @@ type clients struct {
 // seller は、shop に所属する出店者としてつなぐ。
 func seller(t *testing.T, shop string) clients {
 	t.Helper()
-	auth, err := local.Auth(t.Context(), url.Values{"sub": {"seller-" + shop}, "kind": {"seller"}, "shop": {shop}})
+	auth, err := local.SampleAuth(t.Context(), url.Values{"sub": {"seller-" + shop}, "kind": {"seller"}, "shop": {shop}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,6 +58,7 @@ func list(t *testing.T, c clients, shop string) ([]*samplev1.Activity, error) {
 }
 
 func TestReservationReachesActivity(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	// 前回のデータと混ざらないよう、毎回新しい店舗を使う。
 	shopA, shopB := "a-"+strings.ToLower(rand.Text()), "b-"+strings.ToLower(rand.Text())
@@ -103,6 +104,7 @@ func TestReservationReachesActivity(t *testing.T) {
 }
 
 func TestLoginIsRequired(t *testing.T) {
+	t.Parallel()
 	c := samplev1connect.NewActivityServiceClient(http.DefaultClient, local.Gateway)
 	_, err := c.ListActivities(t.Context(), connect.NewRequest(&samplev1.ListActivitiesRequest{ShopId: "a"}))
 	wantCode(t, "トークンなし", err, connect.CodeUnauthenticated)

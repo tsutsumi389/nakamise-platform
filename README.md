@@ -11,21 +11,37 @@ make down  # 止める（データは残る）
 | 場所 | 内容 |
 |---|---|
 | http://127.0.0.1:13000 | 購入画面 |
+| http://127.0.0.1:13001 | 出店者の画面 |
+| http://127.0.0.1:13002 | 運営の画面 |
+| http://127.0.0.1:18025 | 送られたメール。外には送らず、ここに溜まる |
 | http://127.0.0.1:18080 | API の入口 |
+| http://127.0.0.1:18081 | identity（画面を手元で開発するとき用） |
 | http://127.0.0.1:18082 | テスト用の決済代行。本人認証の画面を出す |
-| http://127.0.0.1:18081/token?sub=seller-1&kind=seller&shop=shop-a | 手元用のトークン |
+| http://localhost:18083 | ログインの画面（ZITADEL）。各画面から自動で開く |
 | 127.0.0.1:15432 | PostgreSQL（`postgres` / `local-only`） |
 
-ポートは `STOREFRONT_PORT`、`GATEWAY_PORT`、`DEVAUTH_PORT`、`TESTPAY_PORT`、`POSTGRES_PORT` で変えられます。
+ポートは `STOREFRONT_PORT`、`SELLER_PORTAL_PORT`、`ADMIN_PORT`、`MAIL_PORT`、`GATEWAY_PORT`、`IDENTITY_PORT`、`TESTPAY_PORT`、`LOGIN_PORT`、`POSTGRES_PORT`、`DEVAUTH_PORT` で変えられます。ログインの基盤は最初の起動でURLを覚えるため、`LOGIN_PORT` は最初に決めてください。
 
-## API を試す
+## 見本のアカウント
 
-```sh
-TOKEN=$(curl -s 'http://127.0.0.1:18081/token?sub=seller-1&kind=seller&shop=shop-a')
-curl http://127.0.0.1:18080/nakamise.sample.v1.ReservationService/CreateReservation \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"shopId":"shop-a","item":"茶碗","quantity":2,"idempotencyKey":"k1"}'
-```
+パスワードはすべて `Nakamise-1` です。
+
+| メールアドレス | 使う画面 |
+|---|---|
+| `hanako@example.com` | 購入画面 |
+| `shop1@example.com`、`shop2@example.com`、`shop3@example.com` | 出店者の画面（3つの見本の店舗） |
+| `admin@example.com` | 運営の画面 |
+
+新しいアカウントも作れます。登録のときの確認の番号は、メールの画面に届きます。
+ログインは3つの画面で共通です。出店者と運営の画面では、毎回アカウントを選べます。購入画面で別の人になるときは、先にログアウトしてください。
+
+出店から販売までは、次の順で試せます。
+
+1. 出店者の画面でアカウントを作り、出店を申し込む。
+2. 運営の画面で申込を承認する。
+3. 出店者の画面で商品を登録し、審査に出す。運営の画面で承認する。
+4. 出店者の画面の「在庫」で入荷を登録する。
+5. 購入画面で買い、出店者の画面の「注文」で確かめる。
 
 見本の店舗と商品は架空のものです。画像も含めて `seed/` にあります。
 
@@ -37,15 +53,26 @@ curl http://127.0.0.1:18080/nakamise.sample.v1.ReservationService/CreateReservat
 CATALOG_SRC=../nakamise-catalog make up
 ```
 
-`SELLER_SRC`、`INVENTORY_SRC`、`ORDER_SRC`、`PAYMENT_SRC`、`STOREFRONT_SRC` も同じです。
+`SELLER_SRC`、`INVENTORY_SRC`、`ORDER_SRC`、`PAYMENT_SRC`、`IDENTITY_SRC`、`STOREFRONT_SRC`、`SELLER_PORTAL_SRC`、`ADMIN_SRC` も同じです。
 
 ## サービスを増やす
 
 1. `compose.yaml` にサービスを足し、`db-init` の `SERVICES` に名前を加える。
 2. `deploy/gateway/routes.yaml` に入口を足す。
 
+ログインの要る画面や、他のサービスを呼ぶサービスは、`compose.yaml` の `CLIENTS` にも加えます。
+
 見本の2サービスは、`make up` のたびに必要なら [ひな型](https://github.com/tsutsumi389/nakamise-service-template) から作ります。
+
+見本のサービスだけは、好きな権限のトークンで試せます。
+
+```sh
+TOKEN=$(curl -s 'http://127.0.0.1:18084/token?sub=seller-1&kind=seller&shop=shop-a')
+curl http://127.0.0.1:18080/nakamise.sample.v1.ReservationService/CreateReservation \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"shopId":"shop-a","item":"茶碗","quantity":2,"idempotencyKey":"k1"}'
+```
 
 ## 注意
 
-ここにあるパスワードと `devauth` は手元専用です。`devauth` は誰にでもトークンを出すので、外部に公開しないでください。
+ここにあるパスワード、秘密の値、`devauth` は手元専用です。`devauth` は誰にでもトークンを出すので、外部に公開しないでください。

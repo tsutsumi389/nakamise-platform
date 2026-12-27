@@ -45,16 +45,14 @@ func must[T any](t *testing.T) func(*connect.Response[T], error) *T {
 
 // 出店の申込から、商品がお客さまの画面に出て、休止で消えるまでを通しで確かめる。
 func TestProductReachesStorefront(t *testing.T) {
+	t.Parallel()
 	ctx, id := t.Context(), rand.Text()
 	admin, err := local.Admin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	applicant, err := local.Seller(ctx, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	shop := must[sellerv1.ApplyShopResponse](t)(applicant.Seller.ApplyShop(ctx, connect.NewRequest(&sellerv1.ApplyShopRequest{
+	owner := account(t, local.Seller)
+	shop := must[sellerv1.ApplyShopResponse](t)(owner.Seller.ApplyShop(ctx, connect.NewRequest(&sellerv1.ApplyShopRequest{
 		Profile:        &sellerv1.ShopProfile{Name: "確認用の店 " + id, LegalName: "確認", Address: "確認", Phone: "03-0000-0000", Email: "e2e@example.com"},
 		IdempotencyKey: id,
 	}))).GetShop().GetId()
@@ -64,10 +62,7 @@ func TestProductReachesStorefront(t *testing.T) {
 		_, _ = admin.Seller.CloseShop(ctx, connect.NewRequest(&sellerv1.CloseShopRequest{ShopId: shop}))
 	}()
 
-	owner, err := local.Seller(ctx, id, shop)
-	if err != nil {
-		t.Fatal(err)
-	}
+	owns(t, owner, shop)
 	categories := must[catalogv1.ListCategoriesResponse](t)(admin.Catalog.ListCategories(ctx, connect.NewRequest(&catalogv1.ListCategoriesRequest{}))).GetCategories()
 	if len(categories) == 0 {
 		t.Fatal("カテゴリがありません。先に make seed を実行してください")

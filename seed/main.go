@@ -45,6 +45,9 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := local.EnsureAccount(ctx, "hanako@example.com", "仲見世", "花子"); err != nil {
+		return err
+	}
 	for i, s := range shops {
 		if err := seedShop(ctx, admin, categories, i, s); err != nil {
 			return fmt.Errorf("%s: %w", s.name, err)
@@ -72,18 +75,21 @@ func ensureCategories(ctx context.Context, admin local.Clients) (map[string]stri
 }
 
 func seedShop(ctx context.Context, admin local.Clients, categories map[string]string, i int, s shop) error {
-	owner := fmt.Sprintf("seed-owner-%d", i+1)
-	applicant, err := local.Seller(ctx, owner)
+	email := fmt.Sprintf("shop%d@example.com", i+1)
+	if err := local.EnsureAccount(ctx, email, s.owner, "店主"); err != nil {
+		return err
+	}
+	c, err := local.Seller(ctx, email)
 	if err != nil {
 		return err
 	}
 	var id string
 	var status sellerv1.ShopStatus
 	err = retry(ctx, func() error {
-		res, err := applicant.Seller.ApplyShop(ctx, connect.NewRequest(&sellerv1.ApplyShopRequest{
+		res, err := c.Seller.ApplyShop(ctx, connect.NewRequest(&sellerv1.ApplyShopRequest{
 			Profile: &sellerv1.ShopProfile{
 				Name: s.name, Description: s.description, LegalName: s.name + "（見本）", Address: "東京都台東区見本町1-1",
-				Phone: fmt.Sprintf("03-0000-000%d", i+1), Email: fmt.Sprintf("shop%d@example.com", i+1),
+				Phone: fmt.Sprintf("03-0000-000%d", i+1), Email: email,
 			},
 			IdempotencyKey: "seed",
 		}))
@@ -102,8 +108,16 @@ func seedShop(ctx context.Context, admin local.Clients, categories map[string]st
 		}
 	}
 
-	c, err := local.Seller(ctx, owner, id)
-	if err != nil {
+	// 承認が identity に届くと、持ち主が店舗を扱えるようになる。
+	if err := retry(ctx, func() error {
+		if ok, err := c.Owns(ctx, id); err != nil || !ok {
+			return errors.Join(errors.New("店舗がまだ持ち主に結び付いていません"), err)
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	if err := closeOld(ctx, admin, id, s.name); err != nil {
 		return err
 	}
 	if _, err := c.Seller.SetShippingRule(ctx, connect.NewRequest(&sellerv1.SetShippingRuleRequest{
@@ -117,6 +131,29 @@ func seedShop(ctx context.Context, admin local.Clients, categories map[string]st
 		}
 	}
 	return nil
+}
+
+// closeOld は、ログインの仕組みができる前に入れた、同じ名前の見本の店舗を閉じる。
+func closeOld(ctx context.Context, admin local.Clients, id, name string) error {
+	req := &sellerv1.ListShopsRequest{PageSize: 100}
+	for {
+		res, err := admin.Seller.ListShops(ctx, connect.NewRequest(req))
+		if err != nil {
+			return err
+		}
+		for _, s := range res.Msg.GetShops() {
+			open := s.GetStatus() == sellerv1.ShopStatus_SHOP_STATUS_ACTIVE || s.GetStatus() == sellerv1.ShopStatus_SHOP_STATUS_SUSPENDED
+			if s.GetId() == id || s.GetProfile().GetLegalName() != name+"（見本）" || !open {
+				continue
+			}
+			if _, err := admin.Seller.CloseShop(ctx, connect.NewRequest(&sellerv1.CloseShopRequest{ShopId: s.GetId()})); err != nil {
+				return err
+			}
+		}
+		if req.PageToken = res.Msg.GetNextPageToken(); req.PageToken == "" {
+			return nil
+		}
+	}
 }
 
 func seedProduct(ctx context.Context, admin, c local.Clients, shopID, categoryID string, tax catalogv1.TaxCategory, p product) error {

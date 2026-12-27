@@ -8,9 +8,15 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
+	"strings"
+	"sync"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/catalog/v1/catalogv1connect"
+	identityv1 "github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/identity/v1"
+	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/identity/v1/identityv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/inventory/v1/inventoryv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/order/v1/orderv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/payment/v1/paymentv1connect"
@@ -27,50 +33,138 @@ func port(key, fallback string) string {
 // 手元の環境の入口。
 var (
 	Gateway    = port("GATEWAY_PORT", "18080")
-	DevAuth    = port("DEVAUTH_PORT", "18081")
+	Identity   = port("IDENTITY_PORT", "18081")
+	DevAuth    = port("DEVAUTH_PORT", "18084")
 	Storefront = port("STOREFRONT_PORT", "13000")
+	Portal     = port("SELLER_PORTAL_PORT", "13001")
+	AdminURL   = port("ADMIN_PORT", "13002")
+	// ZITADEL は、この名前で開いたときだけ応える。
+	LoginURL = strings.Replace(port("LOGIN_PORT", "18083"), "127.0.0.1", "localhost", 1)
 )
 
-// Clients は、1人の呼び出し元としてつないだAPI。
+// Clients は、ログインした1人としてつないだAPI。
 type Clients struct {
 	Seller    sellerv1connect.SellerServiceClient
 	Catalog   catalogv1connect.CatalogServiceClient
 	Inventory inventoryv1connect.InventoryServiceClient
 	Order     orderv1connect.OrderServiceClient
 	Payment   paymentv1connect.PaymentServiceClient
+	Staff     identityv1connect.StaffServiceClient
+
+	session *session
 }
 
-// Seller は、shops に所属する出店者としてつなぐ。
-func Seller(ctx context.Context, subject string, shops ...string) (Clients, error) {
-	return login(ctx, url.Values{"sub": {subject}, "kind": {"seller"}, "shop": shops})
+// Seller は、出店者の画面にログインした人としてつなぐ。
+func Seller(ctx context.Context, email string) (Clients, error) {
+	return login(ctx, "seller-portal", email)
 }
 
-// Member は、お客さまとしてつなぐ。
-func Member(ctx context.Context, subject string) (Clients, error) {
-	return login(ctx, url.Values{"sub": {subject}, "kind": {"member"}})
+// Member は、購入画面にログインした人としてつなぐ。
+func Member(ctx context.Context, email string) (Clients, error) {
+	return login(ctx, "storefront", email)
 }
 
-// Admin は、運営の管理者としてつなぐ。
+// Admin は、運営の画面にログインした管理者としてつなぐ。
 func Admin(ctx context.Context) (Clients, error) {
-	return login(ctx, url.Values{"sub": {"admin"}, "kind": {"staff"}, "role": {"admin"}})
+	if err := EnsureAccount(ctx, AdminEmail, "運営", "太郎"); err != nil {
+		return Clients{}, err
+	}
+	return login(ctx, "admin", AdminEmail)
 }
 
-func login(ctx context.Context, q url.Values) (Clients, error) {
-	auth, err := Auth(ctx, q)
+// AdminEmail は、compose.yaml の FIRST_ADMIN_EMAIL と同じにする。
+const AdminEmail = "admin@example.com"
+
+// login は、画面のサーバーと同じ手順で identity にログインする。
+func login(ctx context.Context, screen, email string) (Clients, error) {
+	id := identityv1connect.NewLoginServiceClient(http.DefaultClient, Identity, authorize(func(context.Context) (string, error) {
+		r := http.Request{Header: http.Header{}}
+		r.SetBasicAuth(screen, "local-only")
+		return r.Header.Get("Authorization"), nil
+	}))
+	started, err := id.StartLogin(ctx, connect.NewRequest(&identityv1.StartLoginRequest{}))
 	if err != nil {
 		return Clients{}, err
 	}
+	back, err := PassLogin(ctx, started.Msg.GetAuthorizationUrl(), email)
+	if err != nil {
+		return Clients{}, err
+	}
+	done, err := id.CompleteLogin(ctx, connect.NewRequest(&identityv1.CompleteLoginRequest{
+		LoginToken: started.Msg.GetLoginToken(), Code: back.Query().Get("code"), State: back.Query().Get("state"),
+	}))
+	if err != nil {
+		return Clients{}, err
+	}
+	s := &session{login: id, token: done.Msg.GetSessionToken(), access: done.Msg.GetAccessToken(), viewer: done.Msg.GetViewer()}
+	auth := authorize(s.authorization)
 	return Clients{
 		Seller:    sellerv1connect.NewSellerServiceClient(http.DefaultClient, Gateway, auth),
 		Catalog:   catalogv1connect.NewCatalogServiceClient(http.DefaultClient, Gateway, auth),
 		Inventory: inventoryv1connect.NewInventoryServiceClient(http.DefaultClient, Gateway, auth),
 		Order:     orderv1connect.NewOrderServiceClient(http.DefaultClient, Gateway, auth),
 		Payment:   paymentv1connect.NewPaymentServiceClient(http.DefaultClient, Gateway, auth),
+		Staff:     identityv1connect.NewStaffServiceClient(http.DefaultClient, Gateway, auth),
+		session:   s,
 	}, nil
 }
 
-// Auth は、手元用のトークンを取り、それを付けて要求を送る設定を返す。
-func Auth(ctx context.Context, q url.Values) (connect.ClientOption, error) {
+// session は、ログインを続け、期限の近いトークンを取り直す。
+type session struct {
+	login identityv1connect.LoginServiceClient
+	token string
+
+	mu     sync.Mutex
+	access *identityv1.AccessToken
+	viewer *identityv1.Viewer
+}
+
+func (s *session) authorization(ctx context.Context) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if time.Until(s.access.GetExpiresAt().AsTime()) < time.Minute {
+		if err := s.renew(ctx); err != nil {
+			return "", err
+		}
+	}
+	return "Bearer " + s.access.GetValue(), nil
+}
+
+func (s *session) renew(ctx context.Context) error {
+	res, err := s.login.IssueToken(ctx, connect.NewRequest(&identityv1.IssueTokenRequest{SessionToken: s.token}))
+	if err != nil {
+		return err
+	}
+	s.access, s.viewer = res.Msg.GetAccessToken(), res.Msg.GetViewer()
+	return nil
+}
+
+// Owns は、shop を扱えるかを返す。承認が identity に届くまでは false になる。
+func (c Clients) Owns(ctx context.Context, shop string) (bool, error) {
+	c.session.mu.Lock()
+	defer c.session.mu.Unlock()
+	if slices.Contains(c.session.viewer.GetShopIds(), shop) {
+		return true, nil
+	}
+	err := c.session.renew(ctx)
+	return slices.Contains(c.session.viewer.GetShopIds(), shop), err
+}
+
+func authorize(value func(context.Context) (string, error)) connect.ClientOption {
+	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			v, err := value(ctx)
+			if err != nil {
+				return nil, err
+			}
+			req.Header().Set("Authorization", v)
+			return next(ctx, req)
+		}
+	}))
+}
+
+// SampleAuth は、見本のサービス用に、好きな権限のトークンを付けて要求を送る設定を返す。
+func SampleAuth(ctx context.Context, q url.Values) (connect.ClientOption, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, DevAuth+"/token?"+q.Encode(), nil)
 	if err != nil {
 		return nil, err
@@ -87,10 +181,5 @@ func Auth(ctx context.Context, q url.Values) (connect.ClientOption, error) {
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("トークンを取得できませんでした: %s", res.Status)
 	}
-	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
-		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			req.Header().Set("Authorization", "Bearer "+string(token))
-			return next(ctx, req)
-		}
-	})), nil
+	return authorize(func(context.Context) (string, error) { return "Bearer " + string(token), nil }), nil
 }

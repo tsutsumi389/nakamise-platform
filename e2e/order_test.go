@@ -35,11 +35,8 @@ func openShop(t *testing.T, n int64) goods {
 	if err != nil {
 		t.Fatal(err)
 	}
-	applicant, err := local.Seller(ctx, id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	shop := must[sellerv1.ApplyShopResponse](t)(applicant.Seller.ApplyShop(ctx, connect.NewRequest(&sellerv1.ApplyShopRequest{
+	owner := account(t, local.Seller)
+	shop := must[sellerv1.ApplyShopResponse](t)(owner.Seller.ApplyShop(ctx, connect.NewRequest(&sellerv1.ApplyShopRequest{
 		Profile:        &sellerv1.ShopProfile{Name: "注文の確認用 " + id, LegalName: "確認", Address: "確認", Phone: "03-0000-0000", Email: "e2e@example.com"},
 		IdempotencyKey: id,
 	}))).GetShop().GetId()
@@ -49,10 +46,7 @@ func openShop(t *testing.T, n int64) goods {
 		defer cancel()
 		_, _ = admin.Seller.CloseShop(ctx, connect.NewRequest(&sellerv1.CloseShopRequest{ShopId: shop}))
 	})
-	owner, err := local.Seller(ctx, id, shop)
-	if err != nil {
-		t.Fatal(err)
-	}
+	owns(t, owner, shop)
 	must[sellerv1.SetShippingRuleResponse](t)(owner.Seller.SetShippingRule(ctx, connect.NewRequest(&sellerv1.SetShippingRuleRequest{ShopId: shop, ShippingRule: &sellerv1.ShippingRule{FlatFeeYen: 500}})))
 	category := must[catalogv1.ListCategoriesResponse](t)(admin.Catalog.ListCategories(ctx, connect.NewRequest(&catalogv1.ListCategoriesRequest{}))).GetCategories()[0].GetId()
 	var p *catalogv1.Product
@@ -83,13 +77,22 @@ func available(t *testing.T, c local.Clients, sku string) int64 {
 	return res.GetAvailabilities()[0].GetAvailable()
 }
 
-func member(t *testing.T) local.Clients {
+// account は、新しい人を登録し、login の画面にログインする。
+func account(t *testing.T, login func(context.Context, string) (local.Clients, error)) local.Clients {
 	t.Helper()
-	c, err := local.Member(t.Context(), "e2e-"+rand.Text())
+	c, err := login(t.Context(), newAccount(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return c
+}
+
+func member(t *testing.T) local.Clients { return account(t, local.Member) }
+
+// owns は、承認した店舗を持ち主が扱えるようになるまで待つ。
+func owns(t *testing.T, c local.Clients, shop string) {
+	t.Helper()
+	eventually(t, "承認が identity に届く", 15*time.Second, func() (bool, error) { return c.Owns(t.Context(), shop) })
 }
 
 // buy は、skus を1つずつカートに入れて注文する。
@@ -118,6 +121,7 @@ func buy(ctx context.Context, c local.Clients, card string, skus ...string) (*or
 
 // 2店舗の商品を1回のテスト決済で注文し、片方だけを取り消して返金されるまでを確かめる。
 func TestOrderTwoShopsThenCancelOne(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	a, b, buyer := openShop(t, 3), openShop(t, 3), member(t)
 	res, err := buy(ctx, buyer, "test_ok", a.sku, b.sku)
@@ -159,6 +163,7 @@ func TestOrderTwoShopsThenCancelOne(t *testing.T) {
 }
 
 func TestAuthenticationAndDecline(t *testing.T) {
+	t.Parallel()
 	ctx, g, buyer := t.Context(), openShop(t, 2), member(t)
 	res, err := buy(ctx, buyer, "test_declined", g.sku)
 	if err != nil || res.GetOrder().GetStatus() != orderv1.OrderStatus_ORDER_STATUS_FAILED {
@@ -189,6 +194,7 @@ func TestAuthenticationAndDecline(t *testing.T) {
 
 // 在庫より多い人が同時に注文しても、在庫の数だけ成立する。
 func TestNoOversell(t *testing.T) {
+	t.Parallel()
 	ctx, g := t.Context(), openShop(t, 5)
 	buyers := make([]local.Clients, 15)
 	for i := range buyers {

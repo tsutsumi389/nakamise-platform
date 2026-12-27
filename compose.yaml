@@ -10,9 +10,26 @@ x-service: &service
 
 x-env: &env
   NATS_URL: nats://nats:4222
+  AUTH_ISSUER: http://identity.nakamise.local
+  AUTH_JWKS_URL: http://identity:8080/jwks
+  AUTH_AUDIENCE: nakamise
+
+# 見本のサービスだけは、好きな権限のトークンで試せるようにする。
+x-sample-env: &sample-env
+  NATS_URL: nats://nats:4222
   AUTH_ISSUER: http://devauth.nakamise.local
   AUTH_JWKS_URL: http://devauth:8080/jwks
   AUTH_AUDIENCE: nakamise
+
+# identity に登録する、画面とサービスの一覧。
+x-login: &login
+  OIDC_ISSUER: http://localhost:${LOGIN_PORT:-18083}
+  OIDC_DIAL_ADDRESS: login-front:8080
+  CLIENTS: >-
+    [{"name":"storefront","secret":"local-only","kind":"member","url":"http://127.0.0.1:${STOREFRONT_PORT:-13000}"},
+    {"name":"seller-portal","secret":"local-only","kind":"seller","url":"http://127.0.0.1:${SELLER_PORTAL_PORT:-13001}"},
+    {"name":"admin","secret":"local-only","kind":"staff","url":"http://127.0.0.1:${ADMIN_PORT:-13002}"},
+    {"name":"order","secret":"local-only","kind":"service"}]
 
 services:
   postgres:
@@ -36,7 +53,7 @@ services:
       PGUSER: postgres
       PGPASSWORD: local-only
       SERVICE_DB_PASSWORD: local-only
-      SERVICES: seller catalog inventory order payment sample-reservation sample-activity
+      SERVICES: zitadel identity seller catalog inventory order payment sample-reservation sample-activity
     volumes: ["./deploy/postgres/init.sh:/init.sh:ro"]
     entrypoint: ["sh", "/init.sh"]
 
@@ -49,13 +66,6 @@ services:
       interval: 1s
       retries: 60
 
-  devauth:
-    build: {context: ., dockerfile: devauth/Dockerfile}
-    environment:
-      ISSUER: http://devauth.nakamise.local
-      AUDIENCE: nakamise
-    ports: ["127.0.0.1:${DEVAUTH_PORT:-18081}:8080"]
-
   gateway:
     image: traefik:v3.6
     command:
@@ -64,35 +74,134 @@ services:
     volumes: ["./deploy/gateway/routes.yaml:/routes.yaml:ro"]
     ports: ["127.0.0.1:${GATEWAY_PORT:-18080}:8080"]
 
+  # ログインの基盤。パスワード、パスキー、メールの確認を受け持つ。
+  zitadel:
+    image: ghcr.io/zitadel/zitadel:v4.16.0
+    restart: on-failure
+    user: "0" # 最初の起動で、login に渡すファイルを書くため
+    command: start-from-init --masterkey local-only-local-only-local-only
+    depends_on:
+      db-init: {condition: service_completed_successfully}
+    environment:
+      ZITADEL_PORT: 8080
+      ZITADEL_EXTERNALDOMAIN: localhost
+      ZITADEL_EXTERNALPORT: ${LOGIN_PORT:-18083}
+      ZITADEL_EXTERNALSECURE: "false"
+      ZITADEL_TLS_ENABLED: "false"
+      ZITADEL_DATABASE_POSTGRES_DSN: postgres://zitadel:local-only@postgres:5432/zitadel?sslmode=disable
+      ZITADEL_DEFAULTINSTANCE_DEFAULTLANGUAGE: ja
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: "true"
+      ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_BASEURI: http://localhost:${LOGIN_PORT:-18083}/ui/v2/login/
+      ZITADEL_OIDC_DEFAULTLOGINURLV2: http://localhost:${LOGIN_PORT:-18083}/ui/v2/login/login?authRequest=
+      ZITADEL_OIDC_DEFAULTLOGOUTURLV2: http://localhost:${LOGIN_PORT:-18083}/ui/v2/login/logout?post_logout_redirect=
+      ZITADEL_DEFAULTINSTANCE_SMTPCONFIGURATION_SMTP_HOST: mailpit:1025
+      ZITADEL_DEFAULTINSTANCE_SMTPCONFIGURATION_FROM: login@nakamise.example
+      ZITADEL_DEFAULTINSTANCE_SMTPCONFIGURATION_FROMNAME: nakamise
+      ZITADEL_DEFAULTINSTANCE_SMTPCONFIGURATION_TLS: "false"
+      ZITADEL_FIRSTINSTANCE_ORG_HUMAN_PASSWORDCHANGEREQUIRED: "false"
+      ZITADEL_FIRSTINSTANCE_PATPATH: /tokens/setup.pat
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_USERNAME: setup
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_MACHINE_NAME: setup
+      ZITADEL_FIRSTINSTANCE_ORG_MACHINE_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
+      ZITADEL_FIRSTINSTANCE_LOGINCLIENTPATPATH: /tokens/login.pat
+      ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_USERNAME: login
+      ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_MACHINE_NAME: login
+      ZITADEL_FIRSTINSTANCE_ORG_LOGINCLIENT_PAT_EXPIRATIONDATE: "2099-01-01T00:00:00Z"
+    volumes: ["login-tokens:/tokens"]
+    healthcheck:
+      test: ["CMD", "/app/zitadel", "ready"]
+      interval: 2s
+      retries: 90
+
+  # ログインの画面。
+  login:
+    image: ghcr.io/zitadel/zitadel-login:v4.16.0
+    restart: on-failure
+    depends_on:
+      # 画面の文を起動のときに覚えるので、設定が終わってから始める。
+      identity-setup: {condition: service_completed_successfully}
+    environment:
+      HOSTNAME: 0.0.0.0
+      ZITADEL_API_URL: http://zitadel:8080
+      NEXT_PUBLIC_BASE_PATH: /ui/v2/login
+      ZITADEL_SERVICE_USER_TOKEN_FILE: /tokens/login.pat
+      ZITADEL_SESSION_COOKIE_SECRET: local-only-local-only-local-only
+      EMAIL_VERIFICATION: "true" # 登録のときに、メールで届く番号を確かめる
+      CUSTOM_REQUEST_HEADERS: Host:localhost:${LOGIN_PORT:-18083},X-Forwarded-Proto:http
+    volumes: ["login-tokens:/tokens:ro"]
+
+  # ログインの画面と基盤を、1つのURLにまとめる。
+  login-front:
+    image: traefik:v3.6
+    command:
+      - --providers.file.filename=/routes.yaml
+      - --entrypoints.web.address=:8080
+    volumes: ["./deploy/login/routes.yaml:/routes.yaml:ro"]
+    ports: ["127.0.0.1:${LOGIN_PORT:-18083}:8080"]
+
+  # 送ったメールを受け取り、画面で見せる。外には送らない。
+  mailpit:
+    image: axllent/mailpit:v1.28
+    ports: ["127.0.0.1:${MAIL_PORT:-18025}:8025"]
+
+  # ログインの基盤に nakamise の設定を入れる。
+  identity-setup:
+    build: &identity ${IDENTITY_SRC:-https://github.com/tsutsumi389/nakamise-identity.git#d3465aff2d39da6553f60f6cd05f5e6a414b76dc}
+    entrypoint: ["/setup"]
+    depends_on:
+      zitadel: {condition: service_healthy}
+      login-front: {condition: service_started}
+    environment:
+      <<: *login
+      ZITADEL_TOKEN_FILE: /tokens/setup.pat
+      STATE_DIR: /home/nonroot
+    volumes: ["login-tokens:/tokens:ro", "identity:/home/nonroot"]
+
+  identity:
+    build: *identity
+    restart: on-failure
+    depends_on:
+      identity-setup: {condition: service_completed_successfully}
+      nats: {condition: service_healthy}
+    environment:
+      <<: [*env, *login]
+      DATABASE_URL: postgres://identity:local-only@postgres:5432/identity
+      AUTH_JWKS_URL: http://127.0.0.1:8080/jwks
+      OIDC_CREDENTIALS_FILE: /home/nonroot/oidc.json
+      SIGNING_KEYS_FILE: /home/nonroot/signing-keys.json
+      FIRST_ADMIN_EMAIL: admin@example.com
+    volumes: ["identity:/home/nonroot:ro"]
+    ports: ["127.0.0.1:${IDENTITY_PORT:-18081}:8080"]
+
   seller:
     <<: *service
-    build: ${SELLER_SRC:-https://github.com/tsutsumi389/nakamise-seller.git#e15d1362fa07dfeab64fa752257279e01a8004b7}
+    build: ${SELLER_SRC:-https://github.com/tsutsumi389/nakamise-seller.git#2e4fb70a0c9ac7b3a93cd46bea515227aa65fda7}
     environment:
       <<: *env
       DATABASE_URL: postgres://seller:local-only@postgres:5432/seller
 
   catalog:
     <<: *service
-    build: ${CATALOG_SRC:-https://github.com/tsutsumi389/nakamise-catalog.git#be95d59d0b29103a721b87c0d240c53a1b183708}
+    build: ${CATALOG_SRC:-https://github.com/tsutsumi389/nakamise-catalog.git#227f31c79f47492b0a812781337583a32da0dafa}
     environment:
       <<: *env
       DATABASE_URL: postgres://catalog:local-only@postgres:5432/catalog
 
   inventory:
     <<: *service
-    build: ${INVENTORY_SRC:-https://github.com/tsutsumi389/nakamise-inventory.git#57ac1e0d4450a0f870e093892bfc5b892e1709a9}
+    build: ${INVENTORY_SRC:-https://github.com/tsutsumi389/nakamise-inventory.git#28b0356b9a5482cbcfd0c8a6d68ff75a38ec1585}
     environment:
       <<: *env
       DATABASE_URL: postgres://inventory:local-only@postgres:5432/inventory
 
   order:
     <<: *service
-    build: ${ORDER_SRC:-https://github.com/tsutsumi389/nakamise-order.git#df3efd7ca783e60f1317e332aaa206edbeb6c524}
+    build: ${ORDER_SRC:-https://github.com/tsutsumi389/nakamise-order.git#5cedf9b0ff65dd2e59ecc6c9a6ba336bb215c4fc}
     environment:
       <<: *env
       DATABASE_URL: postgres://order:local-only@postgres:5432/order
       API_URL: http://gateway:8080
-      SERVICE_TOKEN_URL: http://devauth:8080/token?sub=order&kind=service
+      SERVICE_TOKEN_URL: http://order:local-only@identity:8080/token
       RETURN_ORIGINS: http://127.0.0.1:${STOREFRONT_PORT:-13000},http://localhost:${STOREFRONT_PORT:-13000}
 
   payment:
@@ -115,29 +224,60 @@ services:
     ports: ["127.0.0.1:${TESTPAY_PORT:-18082}:8080"]
 
   storefront:
-    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#3b9f6b49b75df67f3007a718687bff7da64f193d}
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#3fb20b49888a346fbe097bafaa9c388878dfaf24}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
-      GUEST_TOKEN_URL: http://devauth:8080/token?sub=guest&kind=member
-      VISITOR_TOKEN_URL: http://devauth:8080/token?kind=member
+      IDENTITY_URL: http://identity:8080
+      CLIENT_SECRET: local-only
+      PUBLIC_URL: http://127.0.0.1:${STOREFRONT_PORT:-13000}
     ports: ["127.0.0.1:${STOREFRONT_PORT:-13000}:3000"]
+
+  seller-portal:
+    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#ae6b0c91619ee382adea46b0c3fbad99dfc47937}
+    restart: on-failure
+    environment:
+      API_URL: http://gateway:8080
+      IDENTITY_URL: http://identity:8080
+      CLIENT_SECRET: local-only
+      PUBLIC_URL: http://127.0.0.1:${SELLER_PORTAL_PORT:-13001}
+    ports: ["127.0.0.1:${SELLER_PORTAL_PORT:-13001}:8080"]
+
+  admin:
+    build: ${ADMIN_SRC:-https://github.com/tsutsumi389/nakamise-admin.git#c082eb5b8902ceffc0724bd409ada90aadd04e93}
+    restart: on-failure
+    environment:
+      API_URL: http://gateway:8080
+      IDENTITY_URL: http://identity:8080
+      CLIENT_SECRET: local-only
+      PUBLIC_URL: http://127.0.0.1:${ADMIN_PORT:-13002}
+    ports: ["127.0.0.1:${ADMIN_PORT:-13002}:8080"]
+
+  # 見本のサービス用に、誰にでもトークンを出す。
+  devauth:
+    build: {context: ., dockerfile: devauth/Dockerfile}
+    environment:
+      ISSUER: http://devauth.nakamise.local
+      AUDIENCE: nakamise
+    ports: ["127.0.0.1:${DEVAUTH_PORT:-18084}:8080"]
 
   sample-reservation:
     <<: *service
     build: .samples/sample-reservation
     environment:
-      <<: *env
+      <<: *sample-env
       DATABASE_URL: postgres://sample-reservation:local-only@postgres:5432/sample-reservation
 
   sample-activity:
     <<: *service
     build: .samples/sample-activity
     environment:
-      <<: *env
+      <<: *sample-env
       DATABASE_URL: postgres://sample-activity:local-only@postgres:5432/sample-activity
 
 volumes:
+  login-tokens:
+  identity:
   testpay:
   postgres:
   nats:

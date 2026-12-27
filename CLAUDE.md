@@ -18,7 +18,9 @@ make up && make e2e
 
 - `compose.yaml`: 全サービスの起動。各サービスの版をコミットIDで持つ。
 - `deploy/gateway/routes.yaml`: API の入口。`deploy/postgres/init.sh`: サービスごとのDBとユーザー。
-- `devauth/`: 手元用のトークンの発行。
+- `deploy/login/routes.yaml`: ログインの画面と ZITADEL を1つのURLにまとめる。
+- `devauth/`: 見本のサービス用のトークンの発行。ほかのサービスは identity のトークンだけを受け付ける。
+- `local/`: `seed` と `e2e` が使う、画面と同じ手順のログイン。
 - `seed/`: 見本の店舗と商品。何度実行しても増えないように書く。
 - `e2e/`: サービスをまたぐ確認。`e2e` のビルドタグが付いている。
 - `.samples/`: ひな型から作る見本サービス。コミットしない。
@@ -27,6 +29,7 @@ make up && make e2e
 
 1. サービスの変更を、そのリポジトリの main に入れる。
 2. `compose.yaml` の、そのサービスの `#` の後ろを新しいコミットIDにする。payment は `payment` と `testpay` の2か所を揃える。
+   `login` は起動のときに画面の文を覚えるので、`identity-setup` の文を変えたら `docker compose restart login` を実行する。
 3. `make up` と `make e2e` を通す。
 
 複数のサービスにまたがる変更は、イベントやAPIを出す側から先に上げます。

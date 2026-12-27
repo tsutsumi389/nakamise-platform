@@ -1,0 +1,16 @@
+# ログインの画面と、その後ろの ZITADEL。
+http:
+  routers:
+    login:
+      rule: PathPrefix(`/ui/v2/login`)
+      service: login
+    zitadel:
+      rule: PathPrefix(`/`)
+      service: zitadel
+  services:
+    login:
+      loadBalancer:
+        servers: [{url: "http://login:3000"}]
+    zitadel:
+      loadBalancer:
+        servers: [{url: "h2c://zitadel:8080"}]

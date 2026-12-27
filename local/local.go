@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/accounting/v1/accountingv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/catalog/v1/catalogv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/customer/v1/customerv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/fulfillment/v1/fulfillmentv1connect"
@@ -24,6 +25,7 @@ import (
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/order/v1/orderv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/payment/v1/paymentv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/seller/v1/sellerv1connect"
+	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/settlement/v1/settlementv1connect"
 )
 
 func port(key, fallback string) string {
@@ -57,6 +59,8 @@ type Clients struct {
 	Fulfillment  fulfillmentv1connect.FulfillmentServiceClient
 	Customer     customerv1connect.CustomerServiceClient
 	Notification notificationv1connect.NotificationServiceClient
+	Settlement   settlementv1connect.SettlementServiceClient
+	Accounting   accountingv1connect.AccountingServiceClient
 
 	session *session
 }
@@ -115,6 +119,8 @@ func login(ctx context.Context, screen, email string) (Clients, error) {
 		Fulfillment:  fulfillmentv1connect.NewFulfillmentServiceClient(http.DefaultClient, Gateway, auth),
 		Customer:     customerv1connect.NewCustomerServiceClient(http.DefaultClient, Gateway, auth),
 		Notification: notificationv1connect.NewNotificationServiceClient(http.DefaultClient, Gateway, auth),
+		Settlement:   settlementv1connect.NewSettlementServiceClient(http.DefaultClient, Gateway, auth),
+		Accounting:   accountingv1connect.NewAccountingServiceClient(http.DefaultClient, Gateway, auth),
 		session:      s,
 	}, nil
 }

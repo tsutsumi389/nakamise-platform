@@ -4,7 +4,7 @@ github.com/go-jose/go-jose/v4 v4.1.9 h1:pKfeQkig1NmgK4hJrZYXLEYURXfoJB61Larw0uIW
 github.com/go-jose/go-jose/v4 v4.1.9/go.mod h1:x4oUasVrzR7071A4TnHLGSPpNOm2a21K9Kf04k1rs08=
 github.com/google/go-cmp v0.7.0 h1:wk8382ETsv4JYUZwIsn6YpYiWiBsYLSJiTsyBybVuN8=
 github.com/google/go-cmp v0.7.0/go.mod h1:pXiqmnSA92OHEEa9HXL2W4E7lf9JzCmGVUdgjX3N/iU=
-github.com/tsutsumi389/nakamise-contracts v0.0.0-20261227065400-3c56a487cd3c h1:6ppJqCLNdsHKiKAVlthOufzZxD/ZGqIZpueZM5T03v4=
-github.com/tsutsumi389/nakamise-contracts v0.0.0-20261227065400-3c56a487cd3c/go.mod h1:DqSqmUrIGIYY9atW7jg4fXw0zNe2ByqKs2dm97xfD7w=
+github.com/tsutsumi389/nakamise-contracts v0.0.0-20261227074831-5cf6d529962d h1:nkPtaCvh+efB5tNOS0L2Hk8XhCTrKOFI+/Z+j67pNNg=
+github.com/tsutsumi389/nakamise-contracts v0.0.0-20261227074831-5cf6d529962d/go.mod h1:DqSqmUrIGIYY9atW7jg4fXw0zNe2ByqKs2dm97xfD7w=
 google.golang.org/protobuf v1.36.12 h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc=
 google.golang.org/protobuf v1.36.12/go.mod h1:HTf+CrKn2C3g5S8VImy6tdcUvCska2kB7j23XfzDpco=

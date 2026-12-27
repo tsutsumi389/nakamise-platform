@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -23,21 +24,22 @@ import (
 )
 
 type goods struct {
-	shop, sku string
-	owner     local.Clients
+	shop, sku, email string
+	owner            local.Clients
 }
 
 // openShop は、店舗を開き、税込み1,100円の商品を1つ公開して n 個を入荷する。
 func openShop(t *testing.T, n int64) goods {
 	t.Helper()
 	ctx, id := t.Context(), rand.Text()
+	email := strings.ToLower(id) + "@example.com"
 	admin, err := local.Admin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	owner := account(t, local.Seller)
 	shop := must[sellerv1.ApplyShopResponse](t)(owner.Seller.ApplyShop(ctx, connect.NewRequest(&sellerv1.ApplyShopRequest{
-		Profile:        &sellerv1.ShopProfile{Name: "注文の確認用 " + id, LegalName: "確認", Address: "確認", Phone: "03-0000-0000", Email: "e2e@example.com"},
+		Profile:        &sellerv1.ShopProfile{Name: "注文の確認用 " + id, LegalName: "確認", Address: "確認", Phone: "03-0000-0000", Email: email},
 		IdempotencyKey: id,
 	}))).GetShop().GetId()
 	must[sellerv1.ApproveShopResponse](t)(admin.Seller.ApproveShop(ctx, connect.NewRequest(&sellerv1.ApproveShopRequest{ShopId: shop, CommissionRateBps: 1000})))
@@ -63,7 +65,7 @@ func openShop(t *testing.T, n int64) goods {
 	})
 	must[catalogv1.SubmitProductResponse](t)(owner.Catalog.SubmitProduct(ctx, connect.NewRequest(&catalogv1.SubmitProductRequest{ShopId: shop, ProductId: p.GetId()})))
 	must[catalogv1.ApproveProductResponse](t)(admin.Catalog.ApproveProduct(ctx, connect.NewRequest(&catalogv1.ApproveProductRequest{ShopId: shop, ProductId: p.GetId()})))
-	g := goods{shop, p.GetSkus()[0].GetId(), owner}
+	g := goods{shop, p.GetSkus()[0].GetId(), email, owner}
 	eventually(t, "SKUが inventory に届く", 15*time.Second, func() (bool, error) {
 		_, err := owner.Inventory.ReceiveStock(ctx, connect.NewRequest(&inventoryv1.ReceiveStockRequest{ShopId: shop, SkuId: g.sku, Quantity: n, IdempotencyKey: id}))
 		return err == nil, err

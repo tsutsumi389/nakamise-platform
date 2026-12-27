@@ -4,7 +4,7 @@ nakamise の全サービスを手元で動かすための環境です。Docker �
 
 ```sh
 make up    # すべて起動し、見本の商品を入れる
-make e2e   # 出店の申込から、注文、発送、返品、返金までを通しで確かめる
+make e2e   # 出店の申込から、注文、発送、返品、返金、出店者への支払いまでを通しで確かめる
 make down  # 止める（データは残る）
 ```
 
@@ -44,6 +44,10 @@ make down  # 止める（データは残る）
 5. 購入画面で買い、出店者の画面の「注文」で確かめる。
 6. 出店者の画面で発送を登録する。送り状の番号は見本でよい。お客さまへのメールは、メールの画面に届く。
 7. 購入画面の注文の内容から返品を申し込み、出店者の画面の「返品」で認めて、検品を登録する。返金まで進む。
+8. 出店者の画面の注文で「配達済みにする」を押し、運営の画面の「支払い」で「いま締める」を押す。支払いを認めると、テスト用の決済代行が送金する。
+9. 運営の画面の「会計」で仕訳と突き合わせを、出店者の画面の「売上と入金」で支払明細を、購入画面の注文の内容で請求書を見る。
+
+本番では、配達から14日たった売上を毎月1日に締めます。手元ではすぐに試せるよう、配達が済んだらいつでも締められます（`compose.yaml` の `RETURN_WINDOW`）。
 
 見本の店舗と商品は架空のものです。画像も含めて `seed/` にあります。
 
@@ -55,7 +59,7 @@ make down  # 止める（データは残る）
 CATALOG_SRC=../nakamise-catalog make up
 ```
 
-`SELLER_SRC`、`INVENTORY_SRC`、`ORDER_SRC`、`PAYMENT_SRC`、`FULFILLMENT_SRC`、`CUSTOMER_SRC`、`NOTIFICATION_SRC`、`IDENTITY_SRC`、`STOREFRONT_SRC`、`SELLER_PORTAL_SRC`、`ADMIN_SRC` も同じです。
+`SELLER_SRC`、`INVENTORY_SRC`、`ORDER_SRC`、`PAYMENT_SRC`、`FULFILLMENT_SRC`、`CUSTOMER_SRC`、`NOTIFICATION_SRC`、`SETTLEMENT_SRC`、`ACCOUNTING_SRC`、`IDENTITY_SRC`、`STOREFRONT_SRC`、`SELLER_PORTAL_SRC`、`ADMIN_SRC` も同じです。
 
 ## サービスを増やす
 

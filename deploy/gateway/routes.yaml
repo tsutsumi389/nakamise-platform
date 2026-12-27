@@ -25,6 +25,12 @@ http:
     notification:
       rule: PathPrefix(`/nakamise.notification.v1.NotificationService/`)
       service: notification
+    settlement:
+      rule: PathPrefix(`/nakamise.settlement.v1.SettlementService/`)
+      service: settlement
+    accounting:
+      rule: PathPrefix(`/nakamise.accounting.v1.AccountingService/`)
+      service: accounting
     sample-reservation:
       rule: PathPrefix(`/nakamise.sample.v1.ReservationService/`)
       service: sample-reservation
@@ -63,6 +69,12 @@ http:
     notification:
       loadBalancer:
         servers: [{url: "http://notification:8080"}]
+    settlement:
+      loadBalancer:
+        servers: [{url: "http://settlement:8080"}]
+    accounting:
+      loadBalancer:
+        servers: [{url: "http://accounting:8080"}]
     sample-reservation:
       loadBalancer:
         servers: [{url: "http://sample-reservation:8080"}]

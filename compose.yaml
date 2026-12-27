@@ -30,7 +30,8 @@ x-login: &login
     {"name":"seller-portal","secret":"local-only","kind":"seller","url":"http://127.0.0.1:${SELLER_PORTAL_PORT:-13001}"},
     {"name":"admin","secret":"local-only","kind":"staff","url":"http://127.0.0.1:${ADMIN_PORT:-13002}"},
     {"name":"order","secret":"local-only","kind":"service"},
-    {"name":"notification","secret":"local-only","kind":"service"}]
+    {"name":"notification","secret":"local-only","kind":"service"},
+    {"name":"accounting","secret":"local-only","kind":"service"}]
 
 services:
   postgres:
@@ -54,7 +55,7 @@ services:
       PGUSER: postgres
       PGPASSWORD: local-only
       SERVICE_DB_PASSWORD: local-only
-      SERVICES: zitadel identity seller catalog inventory order payment fulfillment customer notification sample-reservation sample-activity
+      SERVICES: zitadel identity seller catalog inventory order payment fulfillment customer notification settlement accounting sample-reservation sample-activity
     volumes: ["./deploy/postgres/init.sh:/init.sh:ro"]
     entrypoint: ["sh", "/init.sh"]
 
@@ -148,7 +149,7 @@ services:
 
   # ログインの基盤に nakamise の設定を入れる。
   identity-setup:
-    build: &identity ${IDENTITY_SRC:-https://github.com/tsutsumi389/nakamise-identity.git#faec669df354c06856b888bfbb06a0860c9b4768}
+    build: &identity ${IDENTITY_SRC:-https://github.com/tsutsumi389/nakamise-identity.git#5e1b89edcbc10b9ec9ce6ac99330a73fcf74a79d}
     entrypoint: ["/setup"]
     depends_on:
       zitadel: {condition: service_healthy}
@@ -177,7 +178,7 @@ services:
 
   seller:
     <<: *service
-    build: ${SELLER_SRC:-https://github.com/tsutsumi389/nakamise-seller.git#2e4fb70a0c9ac7b3a93cd46bea515227aa65fda7}
+    build: ${SELLER_SRC:-https://github.com/tsutsumi389/nakamise-seller.git#1bfa921c3503e75fe817af93499dd9bd8c0c35b6}
     environment:
       <<: *env
       DATABASE_URL: postgres://seller:local-only@postgres:5432/seller
@@ -198,7 +199,7 @@ services:
 
   order:
     <<: *service
-    build: ${ORDER_SRC:-https://github.com/tsutsumi389/nakamise-order.git#6d61daeb7667f2d5d081706a1c09101167da62b0}
+    build: ${ORDER_SRC:-https://github.com/tsutsumi389/nakamise-order.git#5ebedfd491f917ce2d0b80a58e462cfb6061b400}
     environment:
       <<: *env
       DATABASE_URL: postgres://order:local-only@postgres:5432/order
@@ -208,7 +209,7 @@ services:
 
   payment:
     <<: *service
-    build: ${PAYMENT_SRC:-https://github.com/tsutsumi389/nakamise-payment.git#06cad63114e65af36545ffb65ebde8df97ced8ab}
+    build: ${PAYMENT_SRC:-https://github.com/tsutsumi389/nakamise-payment.git#1006b1d67736d6a7848769b97807b18e37cbf12d}
     environment:
       <<: *env
       DATABASE_URL: postgres://payment:local-only@postgres:5432/payment
@@ -216,7 +217,7 @@ services:
 
   # 決済代行会社の代わり。お金は動かない。
   testpay:
-    build: ${PAYMENT_SRC:-https://github.com/tsutsumi389/nakamise-payment.git#06cad63114e65af36545ffb65ebde8df97ced8ab}
+    build: ${PAYMENT_SRC:-https://github.com/tsutsumi389/nakamise-payment.git#1006b1d67736d6a7848769b97807b18e37cbf12d}
     entrypoint: ["/testpay"]
     restart: on-failure
     environment:
@@ -239,10 +240,33 @@ services:
       <<: *env
       DATABASE_URL: postgres://customer:local-only@postgres:5432/customer
 
+  # 出店者への支払い。手元では、配達が済むとすぐに締められる。
+  settlement:
+    <<: *service
+    build: ${SETTLEMENT_SRC:-https://github.com/tsutsumi389/nakamise-settlement.git#46682bb1410ee79ad04ca8d6eb417f109d089211}
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://settlement:local-only@postgres:5432/settlement
+      OPERATOR_NAME: 株式会社見本モール
+      OPERATOR_REGISTRATION_NUMBER: T1234567890123
+      RETURN_WINDOW: 0s
+
+  # 会計の記録、請求書、お金の突き合わせ。手元では、すぐに結果が見えるように短い間隔で突き合わせる。
+  accounting:
+    <<: *service
+    build: ${ACCOUNTING_SRC:-https://github.com/tsutsumi389/nakamise-accounting.git#6bf2033f3106729948cf88c43d08a74fbf077928}
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://accounting:local-only@postgres:5432/accounting
+      API_URL: http://gateway:8080
+      SERVICE_TOKEN_URL: http://accounting:local-only@identity:8080/token
+      RECONCILE_INTERVAL: 10s
+      RECONCILE_DELAY: 10s
+
   # お客さまと店舗へのメール。手元では mailpit に溜まる。
   notification:
     <<: *service
-    build: ${NOTIFICATION_SRC:-https://github.com/tsutsumi389/nakamise-notification.git#c2c1f0e31702046636679debafa093a61db76e0c}
+    build: ${NOTIFICATION_SRC:-https://github.com/tsutsumi389/nakamise-notification.git#bc7e3d97e4c1d8c609492fd7336190a6d783b71e}
     environment:
       <<: *env
       DATABASE_URL: postgres://notification:local-only@postgres:5432/notification
@@ -255,7 +279,7 @@ services:
       SELLER_PORTAL_URL: http://127.0.0.1:${SELLER_PORTAL_PORT:-13001}
 
   storefront:
-    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#437756530841e60ceb43b8951da202c885024f5e}
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#8dae3ca151300bd6dabf984fd2f04945d1121d6d}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -265,7 +289,7 @@ services:
     ports: ["127.0.0.1:${STOREFRONT_PORT:-13000}:3000"]
 
   seller-portal:
-    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#70bcabd86547857fcc2b822d9c62c00ac437d767}
+    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#f0b6e0fd4df340e40a9bebd1afcb596f5f4a0d40}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -275,7 +299,7 @@ services:
     ports: ["127.0.0.1:${SELLER_PORTAL_PORT:-13001}:8080"]
 
   admin:
-    build: ${ADMIN_SRC:-https://github.com/tsutsumi389/nakamise-admin.git#7bedf9027dafc488ced773950c6c95345a4876d7}
+    build: ${ADMIN_SRC:-https://github.com/tsutsumi389/nakamise-admin.git#d6f324f86a8613973da05431b0dc08a92f941114}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080

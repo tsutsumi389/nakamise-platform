@@ -90,6 +90,7 @@ func seedShop(ctx context.Context, admin local.Clients, categories map[string]st
 			Profile: &sellerv1.ShopProfile{
 				Name: s.name, Description: s.description, LegalName: s.name + "（見本）", Address: "東京都台東区見本町1-1",
 				Phone: fmt.Sprintf("03-0000-000%d", i+1), Email: email,
+				InvoiceRegistrationNumber: fmt.Sprintf("T%013d", i+1),
 			},
 			IdempotencyKey: "seed",
 		}))

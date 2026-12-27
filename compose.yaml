@@ -86,7 +86,7 @@ services:
       DATABASE_URL: postgres://inventory:local-only@postgres:5432/inventory
 
   storefront:
-    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#33a74c33e67655ef846a909ec3e594d8020be49b}
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#ed224ddbe5cca0e1bdbf34ad97273cf99ee7f11f}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080

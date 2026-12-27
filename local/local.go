@@ -15,6 +15,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/accounting/v1/accountingv1connect"
+	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/analytics/v1/analyticsv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/catalog/v1/catalogv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/customer/v1/customerv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/fulfillment/v1/fulfillmentv1connect"
@@ -24,8 +25,11 @@ import (
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/notification/v1/notificationv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/order/v1/orderv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/payment/v1/paymentv1connect"
+	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/promotion/v1/promotionv1connect"
+	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/search/v1/searchv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/seller/v1/sellerv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/settlement/v1/settlementv1connect"
+	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/support/v1/supportv1connect"
 )
 
 func port(key, fallback string) string {
@@ -61,6 +65,10 @@ type Clients struct {
 	Notification notificationv1connect.NotificationServiceClient
 	Settlement   settlementv1connect.SettlementServiceClient
 	Accounting   accountingv1connect.AccountingServiceClient
+	Analytics    analyticsv1connect.AnalyticsServiceClient
+	Promotion    promotionv1connect.PromotionServiceClient
+	Search       searchv1connect.SearchServiceClient
+	Support      supportv1connect.SupportServiceClient
 
 	session *session
 }
@@ -121,6 +129,10 @@ func login(ctx context.Context, screen, email string) (Clients, error) {
 		Notification: notificationv1connect.NewNotificationServiceClient(http.DefaultClient, Gateway, auth),
 		Settlement:   settlementv1connect.NewSettlementServiceClient(http.DefaultClient, Gateway, auth),
 		Accounting:   accountingv1connect.NewAccountingServiceClient(http.DefaultClient, Gateway, auth),
+		Analytics:    analyticsv1connect.NewAnalyticsServiceClient(http.DefaultClient, Gateway, auth),
+		Promotion:    promotionv1connect.NewPromotionServiceClient(http.DefaultClient, Gateway, auth),
+		Search:       searchv1connect.NewSearchServiceClient(http.DefaultClient, Gateway, auth),
+		Support:      supportv1connect.NewSupportServiceClient(http.DefaultClient, Gateway, auth),
 		session:      s,
 	}, nil
 }

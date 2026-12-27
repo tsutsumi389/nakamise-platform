@@ -4,7 +4,7 @@ nakamise の全サービスを手元で動かすための環境です。Docker �
 
 ```sh
 make up    # すべて起動し、見本の商品を入れる
-make e2e   # 出店の申込から、注文、発送、返品、返金、出店者への支払いまでを通しで確かめる
+make e2e   # 出店の申込から、注文、発送、返品、返金、出店者への支払い、クーポン、レビュー、問い合わせまでを通しで確かめる
 make down  # 止める（データは残る）
 ```
 
@@ -46,8 +46,11 @@ make down  # 止める（データは残る）
 7. 購入画面の注文の内容から返品を申し込み、出店者の画面の「返品」で認めて、検品を登録する。返金まで進む。
 8. 出店者の画面の注文で「配達済みにする」を押し、運営の画面の「支払い」で「いま締める」を押す。支払いを認めると、テスト用の決済代行が送金する。
 9. 運営の画面の「会計」で仕訳と突き合わせを、出店者の画面の「売上と入金」で支払明細を、購入画面の注文の内容で請求書を見る。
+10. 購入画面の注文手続きで、クーポン `NAKAMISE300`（モール、2,000円以上で300円引き）か `UTSUWA10`（うつわ まるよし、3,000円以上で10%引き）と、もらったポイントを使う。
+11. 配達済みの注文の内容からレビューを書き、店舗に問い合わせる。出店者の画面の「レビュー」と「メッセージ」で返事をする。
+12. やり取りで運営に相談すると、運営の画面の「相談」に届く。「クーポン」と「分析」は、出店者と運営の両方の画面にある。
 
-本番では、配達から14日たった売上を毎月1日に締めます。手元ではすぐに試せるよう、配達が済んだらいつでも締められます（`compose.yaml` の `RETURN_WINDOW`）。
+本番では、配達から14日たった売上を毎月1日に締めます。手元ではすぐに試せるよう、配達が済んだらいつでも締められます（`compose.yaml` の `RETURN_WINDOW`）。ポイントも、本番では配達から14日後、手元では配達のすぐ後にもらえます（`EARN_AFTER`）。
 
 見本の店舗と商品は架空のものです。画像も含めて `seed/` にあります。
 
@@ -59,7 +62,7 @@ make down  # 止める（データは残る）
 CATALOG_SRC=../nakamise-catalog make up
 ```
 
-`SELLER_SRC`、`INVENTORY_SRC`、`ORDER_SRC`、`PAYMENT_SRC`、`FULFILLMENT_SRC`、`CUSTOMER_SRC`、`NOTIFICATION_SRC`、`SETTLEMENT_SRC`、`ACCOUNTING_SRC`、`IDENTITY_SRC`、`STOREFRONT_SRC`、`SELLER_PORTAL_SRC`、`ADMIN_SRC` も同じです。
+`SELLER_SRC`、`INVENTORY_SRC`、`ORDER_SRC`、`PAYMENT_SRC`、`FULFILLMENT_SRC`、`CUSTOMER_SRC`、`NOTIFICATION_SRC`、`SETTLEMENT_SRC`、`ACCOUNTING_SRC`、`IDENTITY_SRC`、`STOREFRONT_SRC`、`SELLER_PORTAL_SRC`、`ADMIN_SRC`、`PROMOTION_SRC`、`SEARCH_SRC`、`SUPPORT_SRC`、`ANALYTICS_SRC` も同じです。
 
 ## サービスを増やす
 

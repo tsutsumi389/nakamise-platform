@@ -31,6 +31,18 @@ http:
     accounting:
       rule: PathPrefix(`/nakamise.accounting.v1.AccountingService/`)
       service: accounting
+    promotion:
+      rule: PathPrefix(`/nakamise.promotion.v1.PromotionService/`)
+      service: promotion
+    search:
+      rule: PathPrefix(`/nakamise.search.v1.SearchService/`)
+      service: search
+    support:
+      rule: PathPrefix(`/nakamise.support.v1.SupportService/`)
+      service: support
+    analytics:
+      rule: PathPrefix(`/nakamise.analytics.v1.AnalyticsService/`)
+      service: analytics
     sample-reservation:
       rule: PathPrefix(`/nakamise.sample.v1.ReservationService/`)
       service: sample-reservation
@@ -75,6 +87,18 @@ http:
     accounting:
       loadBalancer:
         servers: [{url: "http://accounting:8080"}]
+    promotion:
+      loadBalancer:
+        servers: [{url: "http://promotion:8080"}]
+    search:
+      loadBalancer:
+        servers: [{url: "http://search:8080"}]
+    support:
+      loadBalancer:
+        servers: [{url: "http://support:8080"}]
+    analytics:
+      loadBalancer:
+        servers: [{url: "http://analytics:8080"}]
     sample-reservation:
       loadBalancer:
         servers: [{url: "http://sample-reservation:8080"}]

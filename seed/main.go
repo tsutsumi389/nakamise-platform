@@ -1,4 +1,4 @@
-// seed は、画面を試すための見本の店舗、商品、在庫を入れる。
+// seed は、画面を試すための見本の店舗、商品、在庫、クーポンを入れる。
 // 本物と同じAPIを、申込、審査、登録の順に呼ぶ。何度実行しても増えない。
 package main
 
@@ -12,7 +12,10 @@ import (
 	"connectrpc.com/connect"
 	catalogv1 "github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/catalog/v1"
 	inventoryv1 "github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/inventory/v1"
+	promotionv1 "github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/promotion/v1"
 	sellerv1 "github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/seller/v1"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/tsutsumi389/nakamise-platform/local"
 )
@@ -53,7 +56,22 @@ func run(ctx context.Context) error {
 			return fmt.Errorf("%s: %w", s.name, err)
 		}
 	}
-	return nil
+	return seedCoupon(ctx, admin, "", mallCoupon)
+}
+
+// seedCoupon は、いまから1年使えるクーポンを作る。同じコードがあれば、そのままにする。
+func seedCoupon(ctx context.Context, c local.Clients, shopID string, content *promotionv1.CouponContent) error {
+	content = proto.CloneOf(content)
+	content.StartsAt, content.EndsAt = timestamppb.Now(), timestamppb.New(time.Now().AddDate(1, 0, 0))
+	content.PerMemberLimit, content.Listed = 100, true
+	err := retry(ctx, func() error {
+		_, err := c.Promotion.CreateCoupon(ctx, connect.NewRequest(&promotionv1.CreateCouponRequest{ShopId: shopID, Content: content}))
+		return err
+	})
+	if connect.CodeOf(err) == connect.CodeAlreadyExists {
+		return nil
+	}
+	return err
 }
 
 func ensureCategories(ctx context.Context, admin local.Clients) (map[string]string, error) {
@@ -130,6 +148,9 @@ func seedShop(ctx context.Context, admin local.Clients, categories map[string]st
 		if err := seedProduct(ctx, admin, c, id, categories[s.category], s.tax, p); err != nil {
 			return fmt.Errorf("%s: %w", p.name, err)
 		}
+	}
+	if s.coupon != nil {
+		return seedCoupon(ctx, c, id, s.coupon)
 	}
 	return nil
 }

@@ -96,13 +96,15 @@ func TestProductReachesStorefront(t *testing.T) {
 	if _, body := page(t, path); !strings.Contains(body, "残り4点") {
 		t.Fatal("入荷した数が画面に出ません")
 	}
-	if _, body := page(t, "/?q="+id); !strings.Contains(body, path) {
-		t.Fatal("検索で見つかりません")
+	found := func() bool {
+		_, body := page(t, "/?q="+id)
+		return strings.Contains(body, path)
 	}
+	eventually(t, "検索で見つかる", 15*time.Second, func() (bool, error) { return found(), nil })
 
 	must[sellerv1.SuspendShopResponse](t)(owner.Seller.SuspendShop(ctx, connect.NewRequest(&sellerv1.SuspendShopRequest{ShopId: shop})))
 	eventually(t, "休止で商品が消える", 15*time.Second, func() (bool, error) {
 		code, _ := page(t, path)
-		return code == http.StatusNotFound, nil
+		return code == http.StatusNotFound && !found(), nil
 	})
 }

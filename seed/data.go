@@ -1,6 +1,9 @@
 package main
 
-import catalogv1 "github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/catalog/v1"
+import (
+	catalogv1 "github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/catalog/v1"
+	promotionv1 "github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/promotion/v1"
+)
 
 type sku struct {
 	name  string
@@ -23,14 +26,19 @@ type shop struct {
 	tax         catalogv1.TaxCategory
 	shippingFee int64
 	freeFrom    int64
+	coupon      *promotionv1.CouponContent // なければ nil
 	products    []product
 }
+
+// mallCoupon は、モールが負担する見本のクーポン。
+var mallCoupon = &promotionv1.CouponContent{Code: "NAKAMISE300", Name: "はじめての仲見世", AmountYen: 300, MinPurchaseYen: 2000}
 
 // 店舗も商品も架空のもの。
 var shops = []shop{
 	{
 		owner: "丸吉", name: "うつわ まるよし", description: "毎日の食卓で使ううつわを扱う店です。", category: "食器",
 		tax: catalogv1.TaxCategory_TAX_CATEGORY_STANDARD, shippingFee: 800, freeFrom: 8000,
+		coupon: &promotionv1.CouponContent{Code: "UTSUWA10", Name: "うつわ10%引き", Percent: 10, MaxDiscountYen: 1000, MinPurchaseYen: 3000},
 		products: []product{
 			{"chawan", "波もようの茶碗", "手になじむ大きさの茶碗です。\n直径12cm、高さ6cm。電子レンジと食洗機で使えます。", []sku{{"白", 1800, 24}, {"藍", 1980, 3}}},
 			{"yunomi", "細長い湯呑", "熱いお茶が冷めにくい、厚手の湯呑です。\n容量は小が180ml、大が260mlです。", []sku{{"小", 1500, 12}, {"大", 1900, 0}}},

@@ -24,8 +24,8 @@ import (
 )
 
 type goods struct {
-	shop, sku, email string
-	owner            local.Clients
+	shop, product, sku, email string
+	owner                     local.Clients
 }
 
 // openShop は、店舗を開き、税込み1,100円の商品を1つ公開して n 個を入荷する。
@@ -65,7 +65,7 @@ func openShop(t *testing.T, n int64) goods {
 	})
 	must[catalogv1.SubmitProductResponse](t)(owner.Catalog.SubmitProduct(ctx, connect.NewRequest(&catalogv1.SubmitProductRequest{ShopId: shop, ProductId: p.GetId()})))
 	must[catalogv1.ApproveProductResponse](t)(admin.Catalog.ApproveProduct(ctx, connect.NewRequest(&catalogv1.ApproveProductRequest{ShopId: shop, ProductId: p.GetId()})))
-	g := goods{shop, p.GetSkus()[0].GetId(), email, owner}
+	g := goods{shop, p.GetId(), p.GetSkus()[0].GetId(), email, owner}
 	eventually(t, "SKUが inventory に届く", 15*time.Second, func() (bool, error) {
 		_, err := owner.Inventory.ReceiveStock(ctx, connect.NewRequest(&inventoryv1.ReceiveStockRequest{ShopId: shop, SkuId: g.sku, Quantity: n, IdempotencyKey: id}))
 		return err == nil, err
@@ -111,16 +111,22 @@ func owns(t *testing.T, c local.Clients, shop string) {
 
 // buy は、skus を1つずつカートに入れて注文する。
 func buy(ctx context.Context, c local.Clients, card string, skus ...string) (*orderv1.PlaceOrderResponse, error) {
-	var cart *orderv1.Cart
+	return buyWith(ctx, c, card, "", 0, skus...)
+}
+
+// buyWith は、クーポンとポイントを使って注文する。
+func buyWith(ctx context.Context, c local.Clients, card, coupon string, points int64, skus ...string) (*orderv1.PlaceOrderResponse, error) {
 	for _, sku := range skus {
-		res, err := c.Order.SetCartItem(ctx, connect.NewRequest(&orderv1.SetCartItemRequest{SkuId: sku, Quantity: 1}))
-		if err != nil {
+		if _, err := c.Order.SetCartItem(ctx, connect.NewRequest(&orderv1.SetCartItemRequest{SkuId: sku, Quantity: 1})); err != nil {
 			return nil, err
 		}
-		cart = res.Msg.GetCart()
+	}
+	cart, err := c.Order.GetCart(ctx, connect.NewRequest(&orderv1.GetCartRequest{CouponCode: coupon, Points: points}))
+	if err != nil {
+		return nil, err
 	}
 	req := &orderv1.PlaceOrderRequest{
-		ExpectedTotalYen: cart.GetTotalYen(), PaymentMethodToken: card, ReturnUrl: local.Storefront + "/orders/return", IdempotencyKey: rand.Text(),
+		CouponCode: coupon, Points: points, ExpectedTotalYen: cart.Msg.GetCart().GetTotalYen(), PaymentMethodToken: card, ReturnUrl: local.Storefront + "/orders/return", IdempotencyKey: rand.Text(),
 		ShippingAddress: &orderv1.ShippingAddress{RecipientName: "確認用", PostalCode: "1110032", Prefecture: "東京都", AddressLine1: "見本町1-1", PhoneNumber: "0300000000"},
 	}
 	for _, sku := range skus {

@@ -148,7 +148,7 @@ func TestAdminLoginIsForStaffOnly(t *testing.T) {
 func TestInternalLoginAPIIsNotExposed(t *testing.T) {
 	t.Parallel()
 	b := newBrowser(t)
-	for _, path := range []string{"/nakamise.identity.v1.LoginService/StartLogin", "/token", "/jwks"} {
+	for _, path := range []string{"/nakamise.identity.v1.LoginService/StartLogin", "/nakamise.identity.v1.ContactService/GetContact", "/token", "/jwks"} {
 		if res, _ := b.do("POST", local.Gateway+path, "{}"); res.StatusCode != http.StatusNotFound {
 			t.Errorf("%s が %s", path, res.Status)
 		}

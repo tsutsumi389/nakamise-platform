@@ -16,13 +16,22 @@ http:
     payment:
       rule: PathPrefix(`/nakamise.payment.v1.PaymentService/`)
       service: payment
+    fulfillment:
+      rule: PathPrefix(`/nakamise.fulfillment.v1.FulfillmentService/`)
+      service: fulfillment
+    customer:
+      rule: PathPrefix(`/nakamise.customer.v1.CustomerService/`)
+      service: customer
+    notification:
+      rule: PathPrefix(`/nakamise.notification.v1.NotificationService/`)
+      service: notification
     sample-reservation:
       rule: PathPrefix(`/nakamise.sample.v1.ReservationService/`)
       service: sample-reservation
     sample-activity:
       rule: PathPrefix(`/nakamise.sample.v1.ActivityService/`)
       service: sample-activity
-    # LoginService と /token は、画面のサーバーとサービスだけが内側から呼ぶので、入口に出さない。
+    # LoginService、ContactService、/token は、画面のサーバーとサービスだけが内側から呼ぶので、入口に出さない。
     identity-staff:
       rule: PathPrefix(`/nakamise.identity.v1.StaffService/`)
       service: identity
@@ -45,6 +54,15 @@ http:
     payment:
       loadBalancer:
         servers: [{url: "http://payment:8080"}]
+    fulfillment:
+      loadBalancer:
+        servers: [{url: "http://fulfillment:8080"}]
+    customer:
+      loadBalancer:
+        servers: [{url: "http://customer:8080"}]
+    notification:
+      loadBalancer:
+        servers: [{url: "http://notification:8080"}]
     sample-reservation:
       loadBalancer:
         servers: [{url: "http://sample-reservation:8080"}]

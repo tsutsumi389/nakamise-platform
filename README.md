@@ -4,7 +4,7 @@ nakamise の全サービスを手元で動かすための環境です。Docker �
 
 ```sh
 make up    # すべて起動し、見本の商品を入れる
-make e2e   # 出店の申込から、注文、取消、返金までを通しで確かめる
+make e2e   # 出店の申込から、注文、発送、返品、返金までを通しで確かめる
 make down  # 止める（データは残る）
 ```
 
@@ -42,6 +42,8 @@ make down  # 止める（データは残る）
 3. 出店者の画面で商品を登録し、審査に出す。運営の画面で承認する。
 4. 出店者の画面の「在庫」で入荷を登録する。
 5. 購入画面で買い、出店者の画面の「注文」で確かめる。
+6. 出店者の画面で発送を登録する。送り状の番号は見本でよい。お客さまへのメールは、メールの画面に届く。
+7. 購入画面の注文の内容から返品を申し込み、出店者の画面の「返品」で認めて、検品を登録する。返金まで進む。
 
 見本の店舗と商品は架空のものです。画像も含めて `seed/` にあります。
 
@@ -53,7 +55,7 @@ make down  # 止める（データは残る）
 CATALOG_SRC=../nakamise-catalog make up
 ```
 
-`SELLER_SRC`、`INVENTORY_SRC`、`ORDER_SRC`、`PAYMENT_SRC`、`IDENTITY_SRC`、`STOREFRONT_SRC`、`SELLER_PORTAL_SRC`、`ADMIN_SRC` も同じです。
+`SELLER_SRC`、`INVENTORY_SRC`、`ORDER_SRC`、`PAYMENT_SRC`、`FULFILLMENT_SRC`、`CUSTOMER_SRC`、`NOTIFICATION_SRC`、`IDENTITY_SRC`、`STOREFRONT_SRC`、`SELLER_PORTAL_SRC`、`ADMIN_SRC` も同じです。
 
 ## サービスを増やす
 

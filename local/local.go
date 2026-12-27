@@ -15,9 +15,12 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/catalog/v1/catalogv1connect"
+	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/customer/v1/customerv1connect"
+	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/fulfillment/v1/fulfillmentv1connect"
 	identityv1 "github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/identity/v1"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/identity/v1/identityv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/inventory/v1/inventoryv1connect"
+	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/notification/v1/notificationv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/order/v1/orderv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/payment/v1/paymentv1connect"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/seller/v1/sellerv1connect"
@@ -38,18 +41,22 @@ var (
 	Storefront = port("STOREFRONT_PORT", "13000")
 	Portal     = port("SELLER_PORTAL_PORT", "13001")
 	AdminURL   = port("ADMIN_PORT", "13002")
+	Mail       = port("MAIL_PORT", "18025")
 	// ZITADEL は、この名前で開いたときだけ応える。
 	LoginURL = strings.Replace(port("LOGIN_PORT", "18083"), "127.0.0.1", "localhost", 1)
 )
 
 // Clients は、ログインした1人としてつないだAPI。
 type Clients struct {
-	Seller    sellerv1connect.SellerServiceClient
-	Catalog   catalogv1connect.CatalogServiceClient
-	Inventory inventoryv1connect.InventoryServiceClient
-	Order     orderv1connect.OrderServiceClient
-	Payment   paymentv1connect.PaymentServiceClient
-	Staff     identityv1connect.StaffServiceClient
+	Seller       sellerv1connect.SellerServiceClient
+	Catalog      catalogv1connect.CatalogServiceClient
+	Inventory    inventoryv1connect.InventoryServiceClient
+	Order        orderv1connect.OrderServiceClient
+	Payment      paymentv1connect.PaymentServiceClient
+	Staff        identityv1connect.StaffServiceClient
+	Fulfillment  fulfillmentv1connect.FulfillmentServiceClient
+	Customer     customerv1connect.CustomerServiceClient
+	Notification notificationv1connect.NotificationServiceClient
 
 	session *session
 }
@@ -99,13 +106,16 @@ func login(ctx context.Context, screen, email string) (Clients, error) {
 	s := &session{login: id, token: done.Msg.GetSessionToken(), access: done.Msg.GetAccessToken(), viewer: done.Msg.GetViewer()}
 	auth := authorize(s.authorization)
 	return Clients{
-		Seller:    sellerv1connect.NewSellerServiceClient(http.DefaultClient, Gateway, auth),
-		Catalog:   catalogv1connect.NewCatalogServiceClient(http.DefaultClient, Gateway, auth),
-		Inventory: inventoryv1connect.NewInventoryServiceClient(http.DefaultClient, Gateway, auth),
-		Order:     orderv1connect.NewOrderServiceClient(http.DefaultClient, Gateway, auth),
-		Payment:   paymentv1connect.NewPaymentServiceClient(http.DefaultClient, Gateway, auth),
-		Staff:     identityv1connect.NewStaffServiceClient(http.DefaultClient, Gateway, auth),
-		session:   s,
+		Seller:       sellerv1connect.NewSellerServiceClient(http.DefaultClient, Gateway, auth),
+		Catalog:      catalogv1connect.NewCatalogServiceClient(http.DefaultClient, Gateway, auth),
+		Inventory:    inventoryv1connect.NewInventoryServiceClient(http.DefaultClient, Gateway, auth),
+		Order:        orderv1connect.NewOrderServiceClient(http.DefaultClient, Gateway, auth),
+		Payment:      paymentv1connect.NewPaymentServiceClient(http.DefaultClient, Gateway, auth),
+		Staff:        identityv1connect.NewStaffServiceClient(http.DefaultClient, Gateway, auth),
+		Fulfillment:  fulfillmentv1connect.NewFulfillmentServiceClient(http.DefaultClient, Gateway, auth),
+		Customer:     customerv1connect.NewCustomerServiceClient(http.DefaultClient, Gateway, auth),
+		Notification: notificationv1connect.NewNotificationServiceClient(http.DefaultClient, Gateway, auth),
+		session:      s,
 	}, nil
 }
 

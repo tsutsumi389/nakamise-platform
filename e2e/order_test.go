@@ -89,6 +89,18 @@ func account(t *testing.T, login func(context.Context, string) (local.Clients, e
 
 func member(t *testing.T) local.Clients { return account(t, local.Member) }
 
+// sellerOrder は、注文の、shop の分を返す。
+func sellerOrder(t *testing.T, o *orderv1.Order, shop string) *orderv1.SellerOrder {
+	t.Helper()
+	for _, so := range o.GetSellerOrders() {
+		if so.GetShopId() == shop {
+			return so
+		}
+	}
+	t.Fatal("店舗の注文がありません")
+	return nil
+}
+
 // owns は、承認した店舗を持ち主が扱えるようになるまで待つ。
 func owns(t *testing.T, c local.Clients, shop string) {
 	t.Helper()
@@ -139,12 +151,7 @@ func TestOrderTwoShopsThenCancelOne(t *testing.T) {
 	if len(shop.GetOrders()) != 1 || shop.GetOrders()[0].GetOrderNumber() != o.GetNumber() {
 		t.Fatalf("店舗に注文が届いていません: %v", shop)
 	}
-	var target string
-	for _, so := range o.GetSellerOrders() {
-		if so.GetShopId() == a.shop {
-			target = so.GetId()
-		}
-	}
+	target := sellerOrder(t, o, a.shop).GetId()
 	must[orderv1.CancelSellerOrderResponse](t)(buyer.Order.CancelSellerOrder(ctx, connect.NewRequest(&orderv1.CancelSellerOrderRequest{SellerOrderId: target})))
 	eventually(t, "返金と在庫の戻し", 20*time.Second, func() (bool, error) {
 		got, err := buyer.Order.GetOrder(ctx, connect.NewRequest(&orderv1.GetOrderRequest{OrderId: o.GetId()}))

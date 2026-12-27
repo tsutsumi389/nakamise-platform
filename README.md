@@ -4,7 +4,7 @@ nakamise の全サービスを手元で動かすための環境です。Docker �
 
 ```sh
 make up    # すべて起動し、見本の商品を入れる
-make e2e   # 出店の申込から商品が画面に出るまでなどを、通しで確かめる
+make e2e   # 出店の申込から、注文、取消、返金までを通しで確かめる
 make down  # 止める（データは残る）
 ```
 
@@ -12,10 +12,11 @@ make down  # 止める（データは残る）
 |---|---|
 | http://127.0.0.1:13000 | 購入画面 |
 | http://127.0.0.1:18080 | API の入口 |
+| http://127.0.0.1:18082 | テスト用の決済代行。本人認証の画面を出す |
 | http://127.0.0.1:18081/token?sub=seller-1&kind=seller&shop=shop-a | 手元用のトークン |
 | 127.0.0.1:15432 | PostgreSQL（`postgres` / `local-only`） |
 
-ポートは `STOREFRONT_PORT`、`GATEWAY_PORT`、`DEVAUTH_PORT`、`POSTGRES_PORT` で変えられます。
+ポートは `STOREFRONT_PORT`、`GATEWAY_PORT`、`DEVAUTH_PORT`、`TESTPAY_PORT`、`POSTGRES_PORT` で変えられます。
 
 ## API を試す
 
@@ -36,7 +37,7 @@ curl http://127.0.0.1:18080/nakamise.sample.v1.ReservationService/CreateReservat
 CATALOG_SRC=../nakamise-catalog make up
 ```
 
-`SELLER_SRC`、`INVENTORY_SRC`、`STOREFRONT_SRC` も同じです。
+`SELLER_SRC`、`INVENTORY_SRC`、`ORDER_SRC`、`PAYMENT_SRC`、`STOREFRONT_SRC` も同じです。
 
 ## サービスを増やす
 

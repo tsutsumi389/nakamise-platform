@@ -10,6 +10,12 @@ http:
     inventory:
       rule: PathPrefix(`/nakamise.inventory.v1.InventoryService/`)
       service: inventory
+    order:
+      rule: PathPrefix(`/nakamise.order.v1.OrderService/`)
+      service: order
+    payment:
+      rule: PathPrefix(`/nakamise.payment.v1.PaymentService/`)
+      service: payment
     sample-reservation:
       rule: PathPrefix(`/nakamise.sample.v1.ReservationService/`)
       service: sample-reservation
@@ -26,6 +32,12 @@ http:
     inventory:
       loadBalancer:
         servers: [{url: "http://inventory:8080"}]
+    order:
+      loadBalancer:
+        servers: [{url: "http://order:8080"}]
+    payment:
+      loadBalancer:
+        servers: [{url: "http://payment:8080"}]
     sample-reservation:
       loadBalancer:
         servers: [{url: "http://sample-reservation:8080"}]

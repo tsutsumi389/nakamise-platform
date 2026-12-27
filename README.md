@@ -18,9 +18,10 @@ make down  # 止める（データは残る）
 | http://127.0.0.1:18081 | identity（画面を手元で開発するとき用） |
 | http://127.0.0.1:18082 | テスト用の決済代行。本人認証の画面を出す |
 | http://localhost:18083 | ログインの画面（ZITADEL）。各画面から自動で開く |
+| http://127.0.0.1:18085 | 処理の追跡（Jaeger）。1つの操作が、どのサービスとDBで何ミリ秒かかったかを見る |
 | 127.0.0.1:15432 | PostgreSQL（`postgres` / `local-only`） |
 
-ポートは `STOREFRONT_PORT`、`SELLER_PORTAL_PORT`、`ADMIN_PORT`、`MAIL_PORT`、`GATEWAY_PORT`、`IDENTITY_PORT`、`TESTPAY_PORT`、`LOGIN_PORT`、`POSTGRES_PORT`、`DEVAUTH_PORT` で変えられます。ログインの基盤は最初の起動でURLを覚えるため、`LOGIN_PORT` は最初に決めてください。
+ポートは `STOREFRONT_PORT`、`SELLER_PORTAL_PORT`、`ADMIN_PORT`、`MAIL_PORT`、`GATEWAY_PORT`、`IDENTITY_PORT`、`TESTPAY_PORT`、`LOGIN_PORT`、`POSTGRES_PORT`、`DEVAUTH_PORT`、`TRACE_PORT` で変えられます。ログインの基盤は最初の起動でURLを覚えるため、`LOGIN_PORT` は最初に決めてください。
 
 ## 見本のアカウント
 
@@ -53,6 +54,16 @@ make down  # 止める（データは残る）
 本番では、配達から14日たった売上を毎月1日に締めます。手元ではすぐに試せるよう、配達が済んだらいつでも締められます（`compose.yaml` の `RETURN_WINDOW`）。ポイントも、本番では配達から14日後、手元では配達のすぐ後にもらえます（`EARN_AFTER`）。
 
 見本の店舗と商品は架空のものです。画像も含めて `seed/` にあります。
+
+## 遅い処理を探す
+
+http://127.0.0.1:18085 を開き、`Service` で最初に要求を受けるサービス（注文なら `order`）を、`Operation` で操作（`PlaceOrder` など）を選んで `Find Traces` を押します。
+1つ選ぶと、呼んだサービス、DBの問い合わせ、イベントを受けた処理が、始まった順に、かかった時間の長さの棒で見えます。`pool.acquire` は、DBの接続が空くのを待った時間です。
+
+- ログの `trace_id` で、その処理の追跡を直接開けます（`/trace/<trace_id>`）。
+- 追跡は、APIを受けたサービスから始まります。購入画面とZITADELの中の時間は入りません。
+- 直近の5千件をメモリーに残します。`make down` で消えます。
+- 手元の速さは本番と違います。直す前と後を比べるために使います。
 
 ## 手元で直したコードを動かす
 

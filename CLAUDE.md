@@ -1,0 +1,35 @@
+# nakamise-platform
+
+@README.md
+
+## 検査
+
+```sh
+make check  # 起動せずにできる検査
+make up && make e2e
+```
+
+- `compose.yaml`、`deploy/`、`seed/`、`e2e/` を変えたら、`make e2e` まで通します。`make check` だけでは動くかどうか分かりません。
+- `make up` は GitHub からサービスを取ってビルドするので、初めては時間がかかります。
+- うまく動かないときは `docker compose ps` と `docker compose logs <サービス>` を見ます。
+- `docker compose down -v` は手元のデータをすべて消します。頼まれたときだけ実行します。
+
+## ファイルの場所
+
+- `compose.yaml`: 全サービスの起動。各サービスの版をコミットIDで持つ。
+- `deploy/gateway/routes.yaml`: API の入口。`deploy/postgres/init.sh`: サービスごとのDBとユーザー。
+- `devauth/`: 手元用のトークンの発行。
+- `seed/`: 見本の店舗と商品。何度実行しても増えないように書く。
+- `e2e/`: サービスをまたぐ確認。`e2e` のビルドタグが付いている。
+- `.samples/`: ひな型から作る見本サービス。コミットしない。
+
+## サービスの版を上げる
+
+1. サービスの変更を、そのリポジトリの main に入れる。
+2. `compose.yaml` の、そのサービスの `#` の後ろを新しいコミットIDにする。payment は `payment` と `testpay` の2か所を揃える。
+3. `make up` と `make e2e` を通す。
+
+複数のサービスにまたがる変更は、イベントやAPIを出す側から先に上げます。
+ひな型の版は `Makefile` の `TEMPLATE_VERSION` です。版は、タグではなくコミットIDで指定します。
+
+コメント、エラーの文、コミットの文は日本語で書きます。

@@ -1,4 +1,5 @@
-# 手元で動かすための環境。パスワードは手元専用で、本番では使わない。
+# 手元で動かすための環境。サービスの版は、各リポジトリのコミットIDで決める。
+# パスワードは手元専用で、本番では使わない。
 name: nakamise
 
 x-service: &service
@@ -35,7 +36,7 @@ services:
       PGUSER: postgres
       PGPASSWORD: local-only
       SERVICE_DB_PASSWORD: local-only
-      SERVICES: sample-reservation sample-activity
+      SERVICES: seller catalog inventory sample-reservation sample-activity
     volumes: ["./deploy/postgres/init.sh:/init.sh:ro"]
     entrypoint: ["sh", "/init.sh"]
 
@@ -62,6 +63,35 @@ services:
       - --entrypoints.web.address=:8080
     volumes: ["./deploy/gateway/routes.yaml:/routes.yaml:ro"]
     ports: ["127.0.0.1:${GATEWAY_PORT:-18080}:8080"]
+
+  seller:
+    <<: *service
+    build: ${SELLER_SRC:-https://github.com/tsutsumi389/nakamise-seller.git#e15d1362fa07dfeab64fa752257279e01a8004b7}
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://seller:local-only@postgres:5432/seller
+
+  catalog:
+    <<: *service
+    build: ${CATALOG_SRC:-https://github.com/tsutsumi389/nakamise-catalog.git#48947d7b03ab67c1d2462cca1beb6ca03a33e161}
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://catalog:local-only@postgres:5432/catalog
+
+  inventory:
+    <<: *service
+    build: ${INVENTORY_SRC:-https://github.com/tsutsumi389/nakamise-inventory.git#a32c60108fe3cb72034eeb89e1414fc3c473ff5b}
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://inventory:local-only@postgres:5432/inventory
+
+  storefront:
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#33a74c33e67655ef846a909ec3e594d8020be49b}
+    restart: on-failure
+    environment:
+      API_URL: http://gateway:8080
+      GUEST_TOKEN_URL: http://devauth:8080/token?sub=guest&kind=member
+    ports: ["127.0.0.1:${STOREFRONT_PORT:-13000}:3000"]
 
   sample-reservation:
     <<: *service

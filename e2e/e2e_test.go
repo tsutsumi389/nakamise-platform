@@ -4,12 +4,9 @@
 package e2e
 
 import (
-	"context"
 	"crypto/rand"
-	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -17,18 +14,8 @@ import (
 	"connectrpc.com/connect"
 	samplev1 "github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/sample/v1"
 	"github.com/tsutsumi389/nakamise-contracts/gen/go/nakamise/sample/v1/samplev1connect"
-)
 
-func env(key, fallback string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return fallback
-}
-
-var (
-	gateway = "http://127.0.0.1:" + env("GATEWAY_PORT", "18080")
-	devauth = "http://127.0.0.1:" + env("DEVAUTH_PORT", "18081")
+	"github.com/tsutsumi389/nakamise-platform/local"
 )
 
 type clients struct {
@@ -39,25 +26,13 @@ type clients struct {
 // seller は、shop に所属する出店者としてつなぐ。
 func seller(t *testing.T, shop string) clients {
 	t.Helper()
-	q := url.Values{"sub": {"seller-" + shop}, "kind": {"seller"}, "shop": {shop}}
-	res, err := http.Get(devauth + "/token?" + q.Encode())
+	auth, err := local.Auth(t.Context(), url.Values{"sub": {"seller-" + shop}, "kind": {"seller"}, "shop": {shop}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer res.Body.Close()
-	token, err := io.ReadAll(res.Body)
-	if err != nil {
-		t.Fatal(err)
-	}
-	auth := connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
-		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			req.Header().Set("Authorization", "Bearer "+string(token))
-			return next(ctx, req)
-		}
-	}))
 	return clients{
-		reservation: samplev1connect.NewReservationServiceClient(http.DefaultClient, gateway, auth),
-		activity:    samplev1connect.NewActivityServiceClient(http.DefaultClient, gateway, auth),
+		reservation: samplev1connect.NewReservationServiceClient(http.DefaultClient, local.Gateway, auth),
+		activity:    samplev1connect.NewActivityServiceClient(http.DefaultClient, local.Gateway, auth),
 	}
 }
 
@@ -93,7 +68,6 @@ func TestReservationReachesActivity(t *testing.T) {
 			return false, err
 		}
 		_, err := a.reservation.GetReservation(ctx, connect.NewRequest(&samplev1.GetReservationRequest{ShopId: shopA, ReservationId: "none"}))
-		// 入口が返す 404 と区別するため、サービスが返したエラーかも見る。
 		return connect.CodeOf(err) == connect.CodeNotFound, err
 	})
 
@@ -129,7 +103,7 @@ func TestReservationReachesActivity(t *testing.T) {
 }
 
 func TestLoginIsRequired(t *testing.T) {
-	c := samplev1connect.NewActivityServiceClient(http.DefaultClient, gateway)
+	c := samplev1connect.NewActivityServiceClient(http.DefaultClient, local.Gateway)
 	_, err := c.ListActivities(t.Context(), connect.NewRequest(&samplev1.ListActivitiesRequest{ShopId: "a"}))
 	wantCode(t, "トークンなし", err, connect.CodeUnauthenticated)
 }

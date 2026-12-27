@@ -1,6 +1,15 @@
 # API の入口。サービスを増やしたら、routers と services に1つずつ足す。
 http:
   routers:
+    seller:
+      rule: PathPrefix(`/nakamise.seller.v1.SellerService/`)
+      service: seller
+    catalog:
+      rule: PathPrefix(`/nakamise.catalog.v1.CatalogService/`)
+      service: catalog
+    inventory:
+      rule: PathPrefix(`/nakamise.inventory.v1.InventoryService/`)
+      service: inventory
     sample-reservation:
       rule: PathPrefix(`/nakamise.sample.v1.ReservationService/`)
       service: sample-reservation
@@ -8,6 +17,15 @@ http:
       rule: PathPrefix(`/nakamise.sample.v1.ActivityService/`)
       service: sample-activity
   services:
+    seller:
+      loadBalancer:
+        servers: [{url: "http://seller:8080"}]
+    catalog:
+      loadBalancer:
+        servers: [{url: "http://catalog:8080"}]
+    inventory:
+      loadBalancer:
+        servers: [{url: "http://inventory:8080"}]
     sample-reservation:
       loadBalancer:
         servers: [{url: "http://sample-reservation:8080"}]

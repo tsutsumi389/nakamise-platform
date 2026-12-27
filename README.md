@@ -3,18 +3,19 @@
 nakamise の全サービスを手元で動かすための環境です。Docker と Go が必要です。
 
 ```sh
-make up    # すべて起動する
-make e2e   # 予約の確定が別サービスに届くか、他店舗のデータを拒否するかを確かめる
+make up    # すべて起動し、見本の商品を入れる
+make e2e   # 出店の申込から商品が画面に出るまでなどを、通しで確かめる
 make down  # 止める（データは残る）
 ```
 
 | 場所 | 内容 |
 |---|---|
+| http://127.0.0.1:13000 | 購入画面 |
 | http://127.0.0.1:18080 | API の入口 |
 | http://127.0.0.1:18081/token?sub=seller-1&kind=seller&shop=shop-a | 手元用のトークン |
 | 127.0.0.1:15432 | PostgreSQL（`postgres` / `local-only`） |
 
-ポートは `GATEWAY_PORT`、`DEVAUTH_PORT`、`POSTGRES_PORT` で変えられます。
+ポートは `STOREFRONT_PORT`、`GATEWAY_PORT`、`DEVAUTH_PORT`、`POSTGRES_PORT` で変えられます。
 
 ## API を試す
 
@@ -24,6 +25,18 @@ curl http://127.0.0.1:18080/nakamise.sample.v1.ReservationService/CreateReservat
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"shopId":"shop-a","item":"茶碗","quantity":2,"idempotencyKey":"k1"}'
 ```
+
+見本の店舗と商品は架空のものです。画像も含めて `seed/` にあります。
+
+## 手元で直したコードを動かす
+
+サービスは、`compose.yaml` に書いたコミットを GitHub から取ってビルドします。手元のコードを使うときは、場所を指定します。
+
+```sh
+CATALOG_SRC=../nakamise-catalog make up
+```
+
+`SELLER_SRC`、`INVENTORY_SRC`、`STOREFRONT_SRC` も同じです。
 
 ## サービスを増やす
 

@@ -2,11 +2,16 @@
 TEMPLATE_VERSION := c4e3ae49968bb77ad3ffd3b2670cb1b02d4944b7
 NEW := go run github.com/tsutsumi389/nakamise-service-template/cmd/new@$(TEMPLATE_VERSION)
 
-.PHONY: up down e2e logs check samples secrets
+.PHONY: up seed down e2e logs check samples secrets
 
-# すべて起動する。
+# すべて起動し、見本の商品を入れる。
 up: samples
 	docker compose up -d --build
+	$(MAKE) seed
+
+# 見本の店舗、商品、在庫を入れる。何度実行しても増えない。
+seed:
+	go run ./seed
 
 # 止める。データは残る。消すときは docker compose down -v を使う。
 down:
@@ -29,7 +34,7 @@ samples: .samples/$(TEMPLATE_VERSION)
 	touch $@
 
 check:
-	@test -z "$$(gofmt -l devauth e2e)" || (gofmt -l devauth e2e && exit 1)
+	@test -z "$$(gofmt -l devauth e2e seed local)" || (gofmt -l devauth e2e seed local && exit 1)
 	go vet -tags e2e ./...
 	go mod tidy -diff
 	go test ./devauth

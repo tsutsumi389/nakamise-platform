@@ -13,6 +13,7 @@ x-env: &env
   AUTH_ISSUER: http://identity.nakamise.local
   AUTH_JWKS_URL: http://identity:8080/jwks
   AUTH_AUDIENCE: nakamise
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
 
 # 見本のサービスだけは、好きな権限のトークンで試せるようにする。
 x-sample-env: &sample-env
@@ -20,6 +21,7 @@ x-sample-env: &sample-env
   AUTH_ISSUER: http://devauth.nakamise.local
   AUTH_JWKS_URL: http://devauth:8080/jwks
   AUTH_AUDIENCE: nakamise
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
 
 # identity に登録する、画面とサービスの一覧。
 x-login: &login
@@ -149,9 +151,16 @@ services:
     image: axllent/mailpit:v1.28
     ports: ["127.0.0.1:${MAIL_PORT:-18025}:8025"]
 
+  # 処理の追跡を集め、画面で見せる。止めると消える。
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    # メモリーに溜めるので、残す数を絞る。古いものから消える。
+    command: ["--set=extensions.jaeger_storage.backends.some_storage.memory.max_traces=5000"]
+    ports: ["127.0.0.1:${TRACE_PORT:-18085}:16686"]
+
   # ログインの基盤に nakamise の設定を入れる。
   identity-setup:
-    build: &identity ${IDENTITY_SRC:-https://github.com/tsutsumi389/nakamise-identity.git#60c0328d92b9d0dda9b9b8cc47d7966019f5e91e}
+    build: &identity ${IDENTITY_SRC:-https://github.com/tsutsumi389/nakamise-identity.git#f45270d03d6a5aacf8de28f5e136d0234e80f4a1}
     entrypoint: ["/setup"]
     depends_on:
       zitadel: {condition: service_healthy}
@@ -180,28 +189,28 @@ services:
 
   seller:
     <<: *service
-    build: ${SELLER_SRC:-https://github.com/tsutsumi389/nakamise-seller.git#defea92c62981485d2d049d148f913126f98e26b}
+    build: ${SELLER_SRC:-https://github.com/tsutsumi389/nakamise-seller.git#16e9db40c80628f58bb797ff95a65e941512c3d9}
     environment:
       <<: *env
       DATABASE_URL: postgres://seller:local-only@postgres:5432/seller
 
   catalog:
     <<: *service
-    build: ${CATALOG_SRC:-https://github.com/tsutsumi389/nakamise-catalog.git#227f31c79f47492b0a812781337583a32da0dafa}
+    build: ${CATALOG_SRC:-https://github.com/tsutsumi389/nakamise-catalog.git#c4e6778744f42a5f600a6c6e534f6a4456c3102b}
     environment:
       <<: *env
       DATABASE_URL: postgres://catalog:local-only@postgres:5432/catalog
 
   inventory:
     <<: *service
-    build: ${INVENTORY_SRC:-https://github.com/tsutsumi389/nakamise-inventory.git#1525de958a630cac862ba565787884db22472a77}
+    build: ${INVENTORY_SRC:-https://github.com/tsutsumi389/nakamise-inventory.git#23fb3db9df4b9aa4cd747604a5656de7b1b809f5}
     environment:
       <<: *env
       DATABASE_URL: postgres://inventory:local-only@postgres:5432/inventory
 
   order:
     <<: *service
-    build: ${ORDER_SRC:-https://github.com/tsutsumi389/nakamise-order.git#22f4f1840a57083cf0c610aff6d5c241e6e58657}
+    build: ${ORDER_SRC:-https://github.com/tsutsumi389/nakamise-order.git#7f5426a1c19af174d844b94d33481a3d7dc289e6}
     environment:
       <<: *env
       DATABASE_URL: postgres://order:local-only@postgres:5432/order
@@ -211,7 +220,7 @@ services:
 
   payment:
     <<: *service
-    build: ${PAYMENT_SRC:-https://github.com/tsutsumi389/nakamise-payment.git#62dc123f48e093a032173e66610c0f956edd75a8}
+    build: ${PAYMENT_SRC:-https://github.com/tsutsumi389/nakamise-payment.git#613b00988fcf8a81cb93d679eec8734912e54d6c}
     environment:
       <<: *env
       DATABASE_URL: postgres://payment:local-only@postgres:5432/payment
@@ -219,7 +228,7 @@ services:
 
   # 決済代行会社の代わり。お金は動かない。
   testpay:
-    build: ${PAYMENT_SRC:-https://github.com/tsutsumi389/nakamise-payment.git#62dc123f48e093a032173e66610c0f956edd75a8}
+    build: ${PAYMENT_SRC:-https://github.com/tsutsumi389/nakamise-payment.git#613b00988fcf8a81cb93d679eec8734912e54d6c}
     entrypoint: ["/testpay"]
     restart: on-failure
     environment:
@@ -230,14 +239,14 @@ services:
 
   fulfillment:
     <<: *service
-    build: ${FULFILLMENT_SRC:-https://github.com/tsutsumi389/nakamise-fulfillment.git#f3b4b79f453adc3cface4e0548ef25b283978a44}
+    build: ${FULFILLMENT_SRC:-https://github.com/tsutsumi389/nakamise-fulfillment.git#f7314a8cbafded9aca03f186f766ba56f6692628}
     environment:
       <<: *env
       DATABASE_URL: postgres://fulfillment:local-only@postgres:5432/fulfillment
 
   customer:
     <<: *service
-    build: ${CUSTOMER_SRC:-https://github.com/tsutsumi389/nakamise-customer.git#50536d89503c4b9ec5a236d51c8beda1b9099324}
+    build: ${CUSTOMER_SRC:-https://github.com/tsutsumi389/nakamise-customer.git#8e61d34f39785541dc8557041579fde59f77458e}
     environment:
       <<: *env
       DATABASE_URL: postgres://customer:local-only@postgres:5432/customer
@@ -245,7 +254,7 @@ services:
   # 出店者への支払い。手元では、配達が済むとすぐに締められる。
   settlement:
     <<: *service
-    build: ${SETTLEMENT_SRC:-https://github.com/tsutsumi389/nakamise-settlement.git#aa6875db65193d3a2fece877e7de0f6aabb8b1c9}
+    build: ${SETTLEMENT_SRC:-https://github.com/tsutsumi389/nakamise-settlement.git#09d3e313aebed8a1c73ad4773dabaed8acac439e}
     environment:
       <<: *env
       DATABASE_URL: postgres://settlement:local-only@postgres:5432/settlement
@@ -256,7 +265,7 @@ services:
   # 会計の記録、請求書、お金の突き合わせ。手元では、すぐに結果が見えるように短い間隔で突き合わせる。
   accounting:
     <<: *service
-    build: ${ACCOUNTING_SRC:-https://github.com/tsutsumi389/nakamise-accounting.git#7d685842b25463fe79475bf44b7a40e71a12dc56}
+    build: ${ACCOUNTING_SRC:-https://github.com/tsutsumi389/nakamise-accounting.git#77d4843d4d8e93c7d3dc29d2f43f516f08d48829}
     environment:
       <<: *env
       DATABASE_URL: postgres://accounting:local-only@postgres:5432/accounting
@@ -268,7 +277,7 @@ services:
   # お客さまと店舗へのメール。手元では mailpit に溜まる。
   notification:
     <<: *service
-    build: ${NOTIFICATION_SRC:-https://github.com/tsutsumi389/nakamise-notification.git#bc93602af5c94e95adf42154f55cd5aac5b95a16}
+    build: ${NOTIFICATION_SRC:-https://github.com/tsutsumi389/nakamise-notification.git#d6abf44e5c8a2000c457188e7492639eeece4b04}
     environment:
       <<: *env
       DATABASE_URL: postgres://notification:local-only@postgres:5432/notification
@@ -283,7 +292,7 @@ services:
   # クーポンとポイント。手元では、配達が済むとすぐにポイントを渡す。
   promotion:
     <<: *service
-    build: ${PROMOTION_SRC:-https://github.com/tsutsumi389/nakamise-promotion.git#19a54d7a5bccc302f169341c2dd9144dfb0a61e9}
+    build: ${PROMOTION_SRC:-https://github.com/tsutsumi389/nakamise-promotion.git#cb0dff7ca12208ef448d588cf84b320b3bda479b}
     environment:
       <<: *env
       DATABASE_URL: postgres://promotion:local-only@postgres:5432/promotion
@@ -292,7 +301,7 @@ services:
   # 商品の検索と、関連する商品。
   search:
     <<: *service
-    build: ${SEARCH_SRC:-https://github.com/tsutsumi389/nakamise-search.git#da031cc031ce228017bad3e44ae66886fa6b78c5}
+    build: ${SEARCH_SRC:-https://github.com/tsutsumi389/nakamise-search.git#eb36a6d6507174d019addb977f07ac455d7d7675}
     environment:
       <<: *env
       DATABASE_URL: postgres://search:local-only@postgres:5432/search
@@ -302,7 +311,7 @@ services:
   # 問い合わせ、通報、レビュー。
   support:
     <<: *service
-    build: ${SUPPORT_SRC:-https://github.com/tsutsumi389/nakamise-support.git#dc25ff68e4e452f711a8ad508275e08841a5e2d4}
+    build: ${SUPPORT_SRC:-https://github.com/tsutsumi389/nakamise-support.git#6c6b1b24a574c8216007250ada29f8c86909d894}
     environment:
       <<: *env
       DATABASE_URL: postgres://support:local-only@postgres:5432/support
@@ -312,7 +321,7 @@ services:
   # 売上の集計。
   analytics:
     <<: *service
-    build: ${ANALYTICS_SRC:-https://github.com/tsutsumi389/nakamise-analytics.git#25f3266ba2383f62ffc9778aabdb052950bbda27}
+    build: ${ANALYTICS_SRC:-https://github.com/tsutsumi389/nakamise-analytics.git#09f399cbfef2d26e4c47ab526a19faa0e786befc}
     environment:
       <<: *env
       DATABASE_URL: postgres://analytics:local-only@postgres:5432/analytics

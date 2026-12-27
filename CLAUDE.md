@@ -11,6 +11,7 @@ make up && make e2e
 
 - `compose.yaml`、`deploy/`、`seed/`、`e2e/` を変えたら、`make e2e` まで通します。`make check` だけでは動くかどうか分かりません。
 - `make up` は GitHub からサービスを取ってビルドするので、初めては時間がかかります。
+- 遅いときは、http://127.0.0.1:18085 の追跡で、どのサービスのどの問い合わせかを確かめてから直します。
 - うまく動かないときは `docker compose ps` と `docker compose logs <サービス>` を見ます。
 - `docker compose down -v` は手元のデータをすべて消します。頼まれたときだけ実行します。
 

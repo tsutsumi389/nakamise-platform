@@ -1,0 +1,82 @@
+# 手元で動かすための環境。パスワードは手元専用で、本番では使わない。
+name: nakamise
+
+x-service: &service
+  restart: on-failure
+  depends_on:
+    db-init: {condition: service_completed_successfully}
+    nats: {condition: service_healthy}
+
+x-env: &env
+  NATS_URL: nats://nats:4222
+  AUTH_ISSUER: http://devauth.nakamise.local
+  AUTH_JWKS_URL: http://devauth:8080/jwks
+  AUTH_AUDIENCE: nakamise
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: local-only
+    volumes: ["postgres:/var/lib/postgresql"]
+    ports: ["127.0.0.1:${POSTGRES_PORT:-15432}:5432"]
+    healthcheck:
+      # 初期化中の一時的なサーバーは TCP を受けないため、TCP で確かめる。
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      retries: 60
+
+  db-init:
+    image: postgres:18-alpine
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: local-only
+      SERVICE_DB_PASSWORD: local-only
+      SERVICES: sample-reservation sample-activity
+    volumes: ["./deploy/postgres/init.sh:/init.sh:ro"]
+    entrypoint: ["sh", "/init.sh"]
+
+  nats:
+    image: nats:2.12-alpine
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes: ["nats:/data"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz"]
+      interval: 1s
+      retries: 60
+
+  devauth:
+    build: {context: ., dockerfile: devauth/Dockerfile}
+    environment:
+      ISSUER: http://devauth.nakamise.local
+      AUDIENCE: nakamise
+    ports: ["127.0.0.1:${DEVAUTH_PORT:-18081}:8080"]
+
+  gateway:
+    image: traefik:v3.6
+    command:
+      - --providers.file.filename=/routes.yaml
+      - --entrypoints.web.address=:8080
+    volumes: ["./deploy/gateway/routes.yaml:/routes.yaml:ro"]
+    ports: ["127.0.0.1:${GATEWAY_PORT:-18080}:8080"]
+
+  sample-reservation:
+    <<: *service
+    build: .samples/sample-reservation
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://sample-reservation:local-only@postgres:5432/sample-reservation
+
+  sample-activity:
+    <<: *service
+    build: .samples/sample-activity
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://sample-activity:local-only@postgres:5432/sample-activity
+
+volumes:
+  postgres:
+  nats:

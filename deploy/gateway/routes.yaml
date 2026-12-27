@@ -1,0 +1,16 @@
+# API の入口。サービスを増やしたら、routers と services に1つずつ足す。
+http:
+  routers:
+    sample-reservation:
+      rule: PathPrefix(`/nakamise.sample.v1.ReservationService/`)
+      service: sample-reservation
+    sample-activity:
+      rule: PathPrefix(`/nakamise.sample.v1.ActivityService/`)
+      service: sample-activity
+  services:
+    sample-reservation:
+      loadBalancer:
+        servers: [{url: "http://sample-reservation:8080"}]
+    sample-activity:
+      loadBalancer:
+        servers: [{url: "http://sample-activity:8080"}]

@@ -70,9 +70,10 @@ services:
   gateway:
     image: traefik:v3.6
     command:
-      - --providers.file.filename=/routes.yaml
+      # 1つのファイルではなく場所ごと渡す。git pull で入れ替わったファイルも、起動したまま読み直せる。
+      - --providers.file.directory=/routes
       - --entrypoints.web.address=:8080
-    volumes: ["./deploy/gateway/routes.yaml:/routes.yaml:ro"]
+    volumes: ["./deploy/gateway:/routes:ro"]
     ports: ["127.0.0.1:${GATEWAY_PORT:-18080}:8080"]
 
   # ログインの基盤。パスワード、パスキー、メールの確認を受け持つ。

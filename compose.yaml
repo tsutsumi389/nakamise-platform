@@ -301,7 +301,7 @@ services:
   # 商品の検索と、関連する商品。
   search:
     <<: *service
-    build: ${SEARCH_SRC:-https://github.com/tsutsumi389/nakamise-search.git#eb36a6d6507174d019addb977f07ac455d7d7675}
+    build: ${SEARCH_SRC:-https://github.com/tsutsumi389/nakamise-search.git#17ebeb846fd28a6bc997c7fb36ae8aeebee0c66a}
     environment:
       <<: *env
       DATABASE_URL: postgres://search:local-only@postgres:5432/search
@@ -327,7 +327,7 @@ services:
       DATABASE_URL: postgres://analytics:local-only@postgres:5432/analytics
 
   storefront:
-    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#741e514c8495c20715be06d70835e58fdcfee2b8}
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#48849ff09111ca208f993e2231c5fd74e90f8dc9}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080

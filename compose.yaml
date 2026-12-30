@@ -189,14 +189,14 @@ services:
 
   seller:
     <<: *service
-    build: ${SELLER_SRC:-https://github.com/tsutsumi389/nakamise-seller.git#16e9db40c80628f58bb797ff95a65e941512c3d9}
+    build: ${SELLER_SRC:-https://github.com/tsutsumi389/nakamise-seller.git#545bc44cfb43b793d7c6954ee957331360c27ccb}
     environment:
       <<: *env
       DATABASE_URL: postgres://seller:local-only@postgres:5432/seller
 
   catalog:
     <<: *service
-    build: ${CATALOG_SRC:-https://github.com/tsutsumi389/nakamise-catalog.git#c4e6778744f42a5f600a6c6e534f6a4456c3102b}
+    build: ${CATALOG_SRC:-https://github.com/tsutsumi389/nakamise-catalog.git#dcd33fb0eb016cc58263a418d84ee25c7fed722a}
     environment:
       <<: *env
       DATABASE_URL: postgres://catalog:local-only@postgres:5432/catalog
@@ -210,7 +210,7 @@ services:
 
   order:
     <<: *service
-    build: ${ORDER_SRC:-https://github.com/tsutsumi389/nakamise-order.git#7f5426a1c19af174d844b94d33481a3d7dc289e6}
+    build: ${ORDER_SRC:-https://github.com/tsutsumi389/nakamise-order.git#b0d91b60792550235f531eededb9931579677f3b}
     environment:
       <<: *env
       DATABASE_URL: postgres://order:local-only@postgres:5432/order
@@ -246,9 +246,11 @@ services:
 
   customer:
     <<: *service
-    build: ${CUSTOMER_SRC:-https://github.com/tsutsumi389/nakamise-customer.git#8e61d34f39785541dc8557041579fde59f77458e}
+    build: ${CUSTOMER_SRC:-https://github.com/tsutsumi389/nakamise-customer.git#cf95ed26c42964829a3c7d75298cc636a637a800}
     environment:
       <<: *env
+      # 本番では、30分以上売り切れていた商品だけを、お気に入りに入れた人に知らせる。
+      RESTOCK_AFTER: 0s
       DATABASE_URL: postgres://customer:local-only@postgres:5432/customer
 
   # 出店者への支払い。手元では、配達が済むとすぐに締められる。
@@ -265,7 +267,7 @@ services:
   # 会計の記録、請求書、お金の突き合わせ。手元では、すぐに結果が見えるように短い間隔で突き合わせる。
   accounting:
     <<: *service
-    build: ${ACCOUNTING_SRC:-https://github.com/tsutsumi389/nakamise-accounting.git#77d4843d4d8e93c7d3dc29d2f43f516f08d48829}
+    build: ${ACCOUNTING_SRC:-https://github.com/tsutsumi389/nakamise-accounting.git#6ff6c73b5d3dd051c59ae567e29f59aaf6927f4c}
     environment:
       <<: *env
       DATABASE_URL: postgres://accounting:local-only@postgres:5432/accounting
@@ -277,7 +279,7 @@ services:
   # お客さまと店舗へのメール。手元では mailpit に溜まる。
   notification:
     <<: *service
-    build: ${NOTIFICATION_SRC:-https://github.com/tsutsumi389/nakamise-notification.git#d6abf44e5c8a2000c457188e7492639eeece4b04}
+    build: ${NOTIFICATION_SRC:-https://github.com/tsutsumi389/nakamise-notification.git#392e0b4be3b6e27d007ec7a19ae632ede170eb1d}
     environment:
       <<: *env
       DATABASE_URL: postgres://notification:local-only@postgres:5432/notification
@@ -327,7 +329,7 @@ services:
       DATABASE_URL: postgres://analytics:local-only@postgres:5432/analytics
 
   storefront:
-    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#48849ff09111ca208f993e2231c5fd74e90f8dc9}
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#cd82618e4e20a8d7673ae2f41577875bea496fd7}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -337,7 +339,7 @@ services:
     ports: ["127.0.0.1:${STOREFRONT_PORT:-13000}:3000"]
 
   seller-portal:
-    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#f1e7129527fad8aa66c58dc73bb5484ce9b6d916}
+    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#43a8cdd83b591681316400e0d1d228a72ec40e86}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -347,7 +349,7 @@ services:
     ports: ["127.0.0.1:${SELLER_PORTAL_PORT:-13001}:8080"]
 
   admin:
-    build: ${ADMIN_SRC:-https://github.com/tsutsumi389/nakamise-admin.git#60d68d1ed3c96baf584a7721f705ae1168f9274f}
+    build: ${ADMIN_SRC:-https://github.com/tsutsumi389/nakamise-admin.git#36ad282b708992c65c76e08e67542dfd81759816}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080

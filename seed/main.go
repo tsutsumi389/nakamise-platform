@@ -140,8 +140,11 @@ func seedShop(ctx context.Context, admin local.Clients, categories map[string]st
 		return err
 	}
 	if _, err := c.Seller.SetShippingRule(ctx, connect.NewRequest(&sellerv1.SetShippingRuleRequest{
-		ShopId: id, ShippingRule: &sellerv1.ShippingRule{FlatFeeYen: s.shippingFee, FreeThresholdYen: s.freeFrom},
+		ShopId: id, ShippingRule: &sellerv1.ShippingRule{FlatFeeYen: s.shippingFee, FreeThresholdYen: s.freeFrom, RegionalFees: s.regional},
 	})); err != nil {
+		return err
+	}
+	if _, err := c.Seller.SetShippingSchedule(ctx, connect.NewRequest(&sellerv1.SetShippingScheduleRequest{ShopId: id, ShippingSchedule: s.schedule})); err != nil {
 		return err
 	}
 	for _, p := range s.products {
@@ -182,7 +185,7 @@ func seedProduct(ctx context.Context, admin, c local.Clients, shopID, categoryID
 	req := &catalogv1.CreateProductRequest{
 		ShopId: shopID, IdempotencyKey: "seed-" + p.image,
 		Content: &catalogv1.ProductContent{
-			Name: p.name, Description: p.description, CategoryId: categoryID, ImageUrls: []string{imageBase + p.image + ".png"}, TaxCategory: tax,
+			Name: p.name, Description: p.description, CategoryId: categoryID, ImageUrls: []string{imageBase + p.image + ".png"}, TaxCategory: tax, Options: p.options,
 		},
 	}
 	for i, k := range p.skus {
@@ -200,6 +203,18 @@ func seedProduct(ctx context.Context, admin, c local.Clients, shopID, categoryID
 	})
 	if err != nil {
 		return err
+	}
+	// 選択肢ができる前に入れた見本には、後から足す。
+	if len(p.options) > 0 && len(created.GetContent().GetOptions()) == 0 {
+		content := created.GetContent()
+		content.Options = p.options
+		var skus []*catalogv1.SkuInput
+		for _, k := range created.GetSkus() {
+			skus = append(skus, &catalogv1.SkuInput{Id: k.GetId(), Code: k.GetCode(), Name: k.GetName(), PriceYen: k.GetPriceYen()})
+		}
+		if _, err := c.Catalog.UpdateProduct(ctx, connect.NewRequest(&catalogv1.UpdateProductRequest{ShopId: shopID, ProductId: created.GetId(), Content: content, Skus: skus})); err != nil {
+			return err
+		}
 	}
 	if created.GetStatus() == catalogv1.ProductStatus_PRODUCT_STATUS_DRAFT {
 		if _, err := c.Catalog.SubmitProduct(ctx, connect.NewRequest(&catalogv1.SubmitProductRequest{ShopId: shopID, ProductId: created.GetId()})); err != nil {

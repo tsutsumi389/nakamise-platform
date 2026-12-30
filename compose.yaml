@@ -44,7 +44,7 @@ x-login: &login
 
 services:
   postgres:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_PASSWORD: local-only
     volumes: ["postgres:/var/lib/postgresql"]
@@ -56,7 +56,7 @@ services:
       retries: 60
 
   db-init:
-    image: postgres:18-alpine
+    image: postgres:19-alpine
     depends_on:
       postgres: {condition: service_healthy}
     environment:
@@ -69,7 +69,7 @@ services:
     entrypoint: ["sh", "/init.sh"]
 
   nats:
-    image: nats:2.12-alpine
+    image: nats:2.15-alpine
     # 出せるイベントを、サービスごとに決める。サービスを増やしたら、ここにも名前を足す。
     entrypoint: ["sh", "/start.sh"]
     environment:

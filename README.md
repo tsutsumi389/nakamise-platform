@@ -19,9 +19,10 @@ make down  # 止める（データは残る）
 | http://127.0.0.1:18082 | テスト用の決済代行。本人認証の画面を出す |
 | http://localhost:18083 | ログインの画面（ZITADEL）。各画面から自動で開く |
 | http://127.0.0.1:18085 | 処理の追跡（Jaeger）。1つの操作が、どのサービスとDBで何ミリ秒かかったかを見る |
+| http://127.0.0.1:18086 | ZITADEL の管理のAPI。`seed` と `e2e` が使う。ログインの画面の入口には出していない |
 | 127.0.0.1:15432 | PostgreSQL（`postgres` / `local-only`） |
 
-ポートは `STOREFRONT_PORT`、`SELLER_PORTAL_PORT`、`ADMIN_PORT`、`MAIL_PORT`、`GATEWAY_PORT`、`IDENTITY_PORT`、`TESTPAY_PORT`、`LOGIN_PORT`、`POSTGRES_PORT`、`DEVAUTH_PORT`、`TRACE_PORT` で変えられます。ログインの基盤は最初の起動でURLを覚えるため、`LOGIN_PORT` は最初に決めてください。
+ポートは `STOREFRONT_PORT`、`SELLER_PORTAL_PORT`、`ADMIN_PORT`、`MAIL_PORT`、`GATEWAY_PORT`、`IDENTITY_PORT`、`TESTPAY_PORT`、`LOGIN_PORT`、`LOGIN_ADMIN_PORT`、`POSTGRES_PORT`、`DEVAUTH_PORT`、`TRACE_PORT` で変えられます。ログインの基盤は最初の起動でURLを覚えるため、`LOGIN_PORT` は最初に決めてください。
 
 ## 見本のアカウント
 
@@ -82,7 +83,7 @@ make audit
 
 ## イベントを出せるサービス
 
-NATS には、サービスごとの名前とパスワードでつなぎます。出せるイベントは自分のサービスのものだけで、保存したイベントは消せません（`deploy/nats/start.sh`）。
+NATS には、サービスごとの名前とパスワードでつなぎます。出せるイベントは自分のサービスのものだけで、保存したイベントを消すことも、保存の設定を変えることもできません（`deploy/nats/start.sh`）。
 
 ## 遅い処理を探す
 

@@ -3,7 +3,7 @@
 #
 # - 出せるイベントは、自分のサービスのものだけ。payment を名乗って返金済みを知らせることなどを防ぐ。
 # - 受け取りの記録（consumer）も、自分のものだけを使える。名前は「サービス名」か「サービス名-用途」。
-# - 保存したイベントは、どのサービスも消せない。
+# - 保存したイベントは、どのサービスも消せない。保存先の設定を変えて消すこともできないよう、作ることと見ることだけを許す。
 set -eu
 stream=NAKAMISE_EVENTS
 
@@ -27,7 +27,7 @@ stream=NAKAMISE_EVENTS
     echo "    publish: ["
     echo "      \"nakamise.events.nakamise.$package.v1.>\""
     echo "      \"\$JS.API.INFO\""
-    for action in CREATE UPDATE INFO; do
+    for action in CREATE INFO; do
       echo "      \"\$JS.API.STREAM.$action.$stream\""
     done
     for consumer in $consumers; do

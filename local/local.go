@@ -51,6 +51,8 @@ var (
 	Mail       = port("MAIL_PORT", "18025")
 	// ZITADEL は、この名前で開いたときだけ応える。
 	LoginURL = strings.Replace(port("LOGIN_PORT", "18083"), "127.0.0.1", "localhost", 1)
+	// LoginAdminURL は、ZITADEL の管理のAPI。ブラウザーから見える入口では通さない。
+	LoginAdminURL = port("LOGIN_ADMIN_PORT", "18086")
 )
 
 // Clients は、ログインした1人としてつないだAPI。
@@ -139,6 +141,13 @@ func login(ctx context.Context, screen, email string) (Clients, error) {
 		Support:      supportv1connect.NewSupportServiceClient(http.DefaultClient, Gateway, auth),
 		session:      s,
 	}, nil
+}
+
+// Renew は、期限を待たずにトークンを取り直す。ログインが終わっていれば失敗する。
+func (c Clients) Renew(ctx context.Context) error {
+	c.session.mu.Lock()
+	defer c.session.mu.Unlock()
+	return c.session.renew(ctx)
 }
 
 // session は、ログインを続け、期限の近いトークンを取り直す。

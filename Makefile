@@ -1,5 +1,5 @@
 # ひな型の版。上げるときは、nakamise-service-template のコミットIDに書き換える。
-TEMPLATE_VERSION := 719489530da138e94d37b6f4d2306ee2fae05609
+TEMPLATE_VERSION := 9bfe3587fe8783e06bdfd43ff105a1795c8c201e
 NEW := go run github.com/tsutsumi389/nakamise-service-template/cmd/new@$(TEMPLATE_VERSION)
 
 .PHONY: up seed down e2e logs check samples secrets audit

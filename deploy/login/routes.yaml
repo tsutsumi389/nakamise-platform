@@ -1,4 +1,7 @@
-# ログインの画面と、その後ろの ZITADEL。
+# ログインの画面と、その後ろの ZITADEL。入口を2つに分ける。
+#
+# - web: お客さま、出店者、運営のブラウザーから見える。ログインに要る場所だけを通す。
+# - internal: identity と設定の道具だけが使う。管理のAPIと画面も通すので、外に出さない。
 http:
   routers:
     # パスワードや番号を送る操作。同じ接続元からの総当たりを遅くする。
@@ -9,7 +12,13 @@ http:
     login:
       rule: PathPrefix(`/ui/v2/login`)
       service: login
-    zitadel:
+    # ログインの始まりと終わり、トークンの公開鍵、ログイン画面のロゴ。
+    public:
+      entryPoints: [web]
+      rule: PathPrefix(`/.well-known/openid-configuration`) || PathPrefix(`/oauth/v2`) || PathPrefix(`/oidc/v1`) || (PathPrefix(`/assets/v1`) && Method(`GET`))
+      service: zitadel
+    internal:
+      entryPoints: [internal]
       rule: PathPrefix(`/`)
       service: zitadel
   middlewares:

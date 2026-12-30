@@ -65,10 +65,11 @@ func zitadel(ctx context.Context, method, path, token string, in, out any) error
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, method, LoginURL+path, bytes.NewReader(b))
+	req, err := http.NewRequestWithContext(ctx, method, LoginAdminURL+path, bytes.NewReader(b))
 	if err != nil {
 		return err
 	}
+	req.Host = strings.TrimPrefix(LoginURL, "http://") // ZITADEL は、この名前で開いたときだけ応える
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 	res, err := http.DefaultClient.Do(req)
@@ -105,6 +106,45 @@ func EnsureAccount(ctx context.Context, email, family, given string) error {
 		return nil
 	}
 	return err
+}
+
+// accountID は、email の人の ZITADEL での番号を返す。いなければ空。
+func accountID(ctx context.Context, email string) (string, error) {
+	t, err := tokens()
+	if err != nil {
+		return "", err
+	}
+	var list struct {
+		Result []struct {
+			ID string `json:"userId"`
+		} `json:"result"`
+	}
+	in := map[string]any{"queries": []any{map[string]any{"emailQuery": map[string]string{"emailAddress": email}}}}
+	if err := zitadel(ctx, http.MethodPost, "/zitadel.user.v2.UserService/ListUsers", t.setup, in, &list); err != nil || len(list.Result) == 0 {
+		return "", err
+	}
+	return list.Result[0].ID, nil
+}
+
+// HasAccount は、email の人が ZITADEL にいるかを返す。
+func HasAccount(ctx context.Context, email string) (bool, error) {
+	id, err := accountID(ctx, email)
+	return id != "", err
+}
+
+// ChangePassword は、email の人がパスワードを再設定したのと同じことをする。パスワードは同じものにする。
+func ChangePassword(ctx context.Context, email string) error {
+	id, err := accountID(ctx, email)
+	if err != nil {
+		return err
+	}
+	t, err := tokens()
+	if err != nil {
+		return err
+	}
+	return zitadel(ctx, http.MethodPost, "/zitadel.user.v2.UserService/SetPassword", t.setup, map[string]any{
+		"userId": id, "newPassword": map[string]any{"password": Password, "changeRequired": false},
+	}, nil)
 }
 
 // PassLogin は、authorizationURL のログイン画面でパスワードを入れたのと同じことをし、画面へ戻るURLを返す。

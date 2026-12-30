@@ -11,7 +11,9 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
+	"connectrpc.com/connect"
 	"github.com/tsutsumi389/nakamise-platform/local"
 )
 
@@ -152,5 +154,68 @@ func TestInternalLoginAPIIsNotExposed(t *testing.T) {
 		if res, _ := b.do("POST", local.Gateway+path, "{}"); res.StatusCode != http.StatusNotFound {
 			t.Errorf("%s が %s", path, res.Status)
 		}
+	}
+}
+
+// ZITADEL の管理のAPIと画面は、ブラウザーから見える入口に出さない。初めからある管理者も残さない。
+func TestLoginAdministrationIsNotExposed(t *testing.T) {
+	t.Parallel()
+	b := newBrowser(t)
+	for _, path := range []string{"/ui/console", "/admin/v1/events/_search", "/management/v1/orgs/me", "/v2/sessions", "/zitadel.user.v2.UserService/ListUsers", "/debug/healthz"} {
+		if res, _ := b.do("POST", local.LoginURL+path, "{}"); res.StatusCode != http.StatusNotFound {
+			t.Errorf("%s が %s", path, res.Status)
+		}
+	}
+	if res, _ := b.do("GET", local.LoginURL+"/ui/console", ""); res.StatusCode != http.StatusNotFound {
+		t.Errorf("管理の画面が %s", res.Status)
+	}
+	if ok, err := local.HasAccount(t.Context(), "zitadel-admin@zitadel.localhost"); err != nil || ok {
+		t.Errorf("公開されたパスワードの管理者が残っています: %v", err)
+	}
+}
+
+// 盗まれたログインは、本人がパスワードを変えるか、すべての端末からログアウトすると使えなくなる。
+func TestLoginsEndEverywhere(t *testing.T) {
+	t.Parallel()
+	ctx, email := t.Context(), newAccount(t)
+	stolen, err := local.Member(ctx, email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := stolen.Renew(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := local.ChangePassword(ctx, email); err != nil {
+		t.Fatal(err)
+	}
+	ended := func(c local.Clients) func() (bool, error) {
+		return func() (bool, error) {
+			err := c.Renew(ctx)
+			if err == nil || connect.CodeOf(err) == connect.CodeUnauthenticated {
+				return err != nil, nil
+			}
+			return false, err
+		}
+	}
+	eventually(t, "パスワードを変えた後に、前のログインが終わること", 90*time.Second, ended(stolen))
+
+	// 変えた後のログインは続く。
+	again, err := local.Member(ctx, email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := newBrowser(t)
+	b.login(local.Portal, "/", email)
+	if err := again.Renew(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if res, body := b.do("POST", local.Portal+"/logout?everywhere=1", ""); res.StatusCode != http.StatusOK || !strings.Contains(body, local.LoginURL) {
+		t.Fatalf("got %s %s", res.Status, body)
+	}
+	if ok, err := ended(again)(); err != nil || !ok {
+		t.Fatalf("別の画面のログインが残っています: %v", err)
+	}
+	if to := b.login(local.Portal, "/products", email); to != "/products" {
+		t.Fatalf("ログアウトした後に入り直せません: %s", to)
 	}
 }

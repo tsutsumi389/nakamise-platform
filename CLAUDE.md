@@ -19,7 +19,7 @@ make up && make e2e
 
 - `compose.yaml`: 全サービスの起動。各サービスの版をコミットIDで持つ。
 - `deploy/gateway/routes.yaml`: API の入口。`deploy/postgres/init.sh`: サービスごとのDBとユーザー。
-- `deploy/login/routes.yaml`: ログインの画面と ZITADEL を1つのURLにまとめ、送信の回数を抑える。
+- `deploy/login/routes.yaml`: ログインの画面と ZITADEL を1つのURLにまとめ、送信の回数を抑える。外に出すのはログインに要る場所だけで、管理のAPIは別の入口（`internal`）に分ける。
 - `deploy/nats/start.sh`: サービスごとに、出せるイベントと受け取りの名前を決める。受信（`NewSubscriber`）を増やしたら、ここにも名前を足す。
 - `audit/audit.sh`: 依存する部品の弱点を調べる。
 - `devauth/`: 見本のサービス用のトークンの発行。ほかのサービスは identity のトークンだけを受け付ける。

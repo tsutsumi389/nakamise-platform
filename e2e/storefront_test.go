@@ -18,9 +18,17 @@ import (
 	"github.com/tsutsumi389/nakamise-platform/local"
 )
 
-func page(t *testing.T, path string) (int, string) {
+// page は、購入画面を開く。cookies は、ブラウザーが覚えている値（名前=値）。
+func page(t *testing.T, path string, cookies ...string) (int, string) {
 	t.Helper()
-	res, err := http.Get(local.Storefront + path)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, local.Storefront+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cookies) > 0 {
+		req.Header.Set("Cookie", strings.Join(cookies, "; "))
+	}
+	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -51,12 +51,40 @@ func run(ctx context.Context) error {
 	if err := local.EnsureAccount(ctx, "hanako@example.com", "仲見世", "花子"); err != nil {
 		return err
 	}
+	products := map[string]string{}
 	for i, s := range shops {
-		if err := seedShop(ctx, admin, categories, i, s); err != nil {
+		if err := seedShop(ctx, admin, categories, i, s, products); err != nil {
 			return fmt.Errorf("%s: %w", s.name, err)
 		}
 	}
+	for _, f := range features {
+		if err := seedFeature(ctx, admin, f, products); err != nil {
+			return fmt.Errorf("特集「%s」: %w", f.title, err)
+		}
+	}
 	return seedCoupon(ctx, admin, "", mallCoupon)
+}
+
+// seedFeature は、特集を作って公開する。products は、画像のファイル名から商品のIDを引く表。
+// 前に作ったものは、公開をやめたり直したりした後でも、そのままにする。
+func seedFeature(ctx context.Context, admin local.Clients, f feature, products map[string]string) error {
+	content := &catalogv1.FeatureContent{Title: f.title, Lead: f.lead, Priority: f.priority}
+	for _, s := range f.sections {
+		section := &catalogv1.FeatureSection{Heading: s.heading, Text: s.text}
+		for _, p := range s.products {
+			section.Items = append(section.Items, &catalogv1.FeatureItem{ProductId: products[p.image], Comment: p.comment})
+		}
+		content.Sections = append(content.Sections, section)
+	}
+	res, err := admin.Feature.CreateFeature(ctx, connect.NewRequest(&catalogv1.CreateFeatureRequest{Content: content, IdempotencyKey: "seed-" + f.key}))
+	if err != nil {
+		return err
+	}
+	if got := res.Msg.GetFeature(); got.GetRevision() > 1 {
+		return nil
+	}
+	_, err = admin.Feature.PublishFeature(ctx, connect.NewRequest(&catalogv1.PublishFeatureRequest{FeatureId: res.Msg.GetFeature().GetId()}))
+	return err
 }
 
 // seedCoupon は、いまから1年使えるクーポンを作る。同じコードがあれば、そのままにする。
@@ -92,7 +120,7 @@ func ensureCategories(ctx context.Context, admin local.Clients) (map[string]stri
 	return ids, nil
 }
 
-func seedShop(ctx context.Context, admin local.Clients, categories map[string]string, i int, s shop) error {
+func seedShop(ctx context.Context, admin local.Clients, categories map[string]string, i int, s shop, products map[string]string) error {
 	email := fmt.Sprintf("shop%d@example.com", i+1)
 	if err := local.EnsureAccount(ctx, email, s.owner, "店主"); err != nil {
 		return err
@@ -148,9 +176,11 @@ func seedShop(ctx context.Context, admin local.Clients, categories map[string]st
 		return err
 	}
 	for _, p := range s.products {
-		if err := seedProduct(ctx, admin, c, id, categories[s.category], s.tax, p); err != nil {
+		productID, err := seedProduct(ctx, admin, c, id, categories[s.category], s.tax, p)
+		if err != nil {
 			return fmt.Errorf("%s: %w", p.name, err)
 		}
+		products[p.image] = productID
 	}
 	if s.coupon != nil {
 		return seedCoupon(ctx, c, id, s.coupon)
@@ -181,7 +211,7 @@ func closeOld(ctx context.Context, admin local.Clients, id, name string) error {
 	}
 }
 
-func seedProduct(ctx context.Context, admin, c local.Clients, shopID, categoryID string, tax catalogv1.TaxCategory, p product) error {
+func seedProduct(ctx context.Context, admin, c local.Clients, shopID, categoryID string, tax catalogv1.TaxCategory, p product) (string, error) {
 	req := &catalogv1.CreateProductRequest{
 		ShopId: shopID, IdempotencyKey: "seed-" + p.image,
 		Content: &catalogv1.ProductContent{
@@ -202,7 +232,7 @@ func seedProduct(ctx context.Context, admin, c local.Clients, shopID, categoryID
 		return nil
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
 	// 選択肢ができる前に入れた見本には、後から足す。
 	if len(p.options) > 0 && len(created.GetContent().GetOptions()) == 0 {
@@ -213,15 +243,15 @@ func seedProduct(ctx context.Context, admin, c local.Clients, shopID, categoryID
 			skus = append(skus, &catalogv1.SkuInput{Id: k.GetId(), Code: k.GetCode(), Name: k.GetName(), PriceYen: k.GetPriceYen()})
 		}
 		if _, err := c.Catalog.UpdateProduct(ctx, connect.NewRequest(&catalogv1.UpdateProductRequest{ShopId: shopID, ProductId: created.GetId(), Content: content, Skus: skus})); err != nil {
-			return err
+			return "", err
 		}
 	}
 	if created.GetStatus() == catalogv1.ProductStatus_PRODUCT_STATUS_DRAFT {
 		if _, err := c.Catalog.SubmitProduct(ctx, connect.NewRequest(&catalogv1.SubmitProductRequest{ShopId: shopID, ProductId: created.GetId()})); err != nil {
-			return err
+			return "", err
 		}
 		if _, err := admin.Catalog.ApproveProduct(ctx, connect.NewRequest(&catalogv1.ApproveProductRequest{ShopId: shopID, ProductId: created.GetId()})); err != nil {
-			return err
+			return "", err
 		}
 	}
 	for i, k := range p.skus {
@@ -236,10 +266,10 @@ func seedProduct(ctx context.Context, admin, c local.Clients, shopID, categoryID
 			}))
 			return err
 		}); err != nil {
-			return err
+			return "", err
 		}
 	}
-	return nil
+	return created.GetId(), nil
 }
 
 // retry は、起動中や、イベントがまだ届いていないときの失敗だけをやり直す。

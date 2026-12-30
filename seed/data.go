@@ -100,3 +100,35 @@ var shops = []shop{
 		},
 	},
 }
+
+type pick struct{ image, comment string }
+
+type part struct {
+	heading, text string
+	products      []pick
+}
+
+type feature struct {
+	key, title, lead string
+	priority         int32
+	sections         []part
+}
+
+// features は、見本の特集。
+var features = []feature{
+	{
+		key: "gift", title: "ありがとうを届ける、小さな贈り物", lead: "のしや名入れを選べる品と、分けやすいお菓子を集めました。", priority: 10,
+		sections: []part{
+			{"名前を入れて贈る", "名前を入れると、その人だけの品になります。名入れは、商品の画面で選べます。", []pick{
+				{"chawan", "桐箱も選べるので、お祝いにも向きます。"}, {"tenugui", "軽くてかさばらず、送りやすい贈り物です。"},
+			}},
+			{"お茶の時間に", "", []pick{
+				{"dorayaki", "のしとメッセージカードを付けられます。"}, {"yunomi", "厚手で、お茶が冷めにくい湯呑です。"}, {"konpeito", "色のきれいな、手みやげにちょうどよい大きさです。"},
+			}},
+		},
+	},
+	{
+		key: "under2000", title: "2,000円以下で見つかる、毎日のもの", lead: "気軽に試せて、毎日使えるものと、おやつを選びました。",
+		sections: []part{{"", "", []pick{{"yunomi", ""}, {"tenugui", ""}, {"chawan", ""}, {"senbei", ""}, {"konpeito", ""}}}},
+	},
+}

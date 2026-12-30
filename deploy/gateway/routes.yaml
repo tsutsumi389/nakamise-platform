@@ -7,6 +7,9 @@ http:
     catalog:
       rule: PathPrefix(`/nakamise.catalog.v1.CatalogService/`)
       service: catalog
+    catalog-feature:
+      rule: PathPrefix(`/nakamise.catalog.v1.FeatureService/`)
+      service: catalog
     inventory:
       rule: PathPrefix(`/nakamise.inventory.v1.InventoryService/`)
       service: inventory

@@ -35,7 +35,7 @@ make up && make e2e
 ## サービスの版を上げる
 
 1. サービスの変更を、そのリポジトリの main に入れる。
-2. `compose.yaml` の、そのサービスの `#` の後ろを新しいコミットIDにする。payment は `payment` と `testpay` の2か所を揃える。
+2. `compose.yaml` の、そのサービスの `#` の後ろを新しいコミットIDにする。payment は `payment` と `testpay` の2か所を揃える。nakamise-mcp の版は `seller-mcp` の1か所で、`admin-mcp` も同じものを使う。
    `login` は起動のときに画面の文を覚えるので、`identity-setup` の文を変えたら `docker compose restart login` を実行する。
 3. `make up` と `make e2e` を通す。
 

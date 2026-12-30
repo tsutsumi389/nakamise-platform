@@ -48,6 +48,8 @@ var (
 	Storefront = port("STOREFRONT_PORT", "13000")
 	Portal     = port("SELLER_PORTAL_PORT", "13001")
 	AdminURL   = port("ADMIN_PORT", "13002")
+	SellerMCP  = port("SELLER_MCP_PORT", "13011")
+	AdminMCP   = port("ADMIN_MCP_PORT", "13012")
 	Mail       = port("MAIL_PORT", "18025")
 	// ZITADEL は、この名前で開いたときだけ応える。
 	LoginURL = strings.Replace(port("LOGIN_PORT", "18083"), "127.0.0.1", "localhost", 1)

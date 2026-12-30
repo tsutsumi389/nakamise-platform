@@ -36,6 +36,8 @@ x-login: &login
     [{"name":"storefront","secret":"local-only","kind":"member","url":"http://127.0.0.1:${STOREFRONT_PORT:-13000}"},
     {"name":"seller-portal","secret":"local-only","kind":"seller","url":"http://127.0.0.1:${SELLER_PORTAL_PORT:-13001}"},
     {"name":"admin","secret":"local-only","kind":"staff","url":"http://127.0.0.1:${ADMIN_PORT:-13002}"},
+    {"name":"seller-mcp","secret":"local-only","kind":"seller","url":"http://127.0.0.1:${SELLER_MCP_PORT:-13011}"},
+    {"name":"admin-mcp","secret":"local-only","kind":"staff","url":"http://127.0.0.1:${ADMIN_MCP_PORT:-13012}"},
     {"name":"order","secret":"local-only","kind":"service"},
     {"name":"notification","secret":"local-only","kind":"service"},
     {"name":"accounting","secret":"local-only","kind":"service"},
@@ -396,6 +398,32 @@ services:
       CLIENT_SECRET: local-only
       PUBLIC_URL: http://127.0.0.1:${ADMIN_PORT:-13002}
     ports: ["127.0.0.1:${ADMIN_PORT:-13002}:8080"]
+
+  # AIが出店者の仕事をするための入口（MCP）。
+  seller-mcp:
+    <<: *safe
+    build: &mcp ${MCP_SRC:-https://github.com/tsutsumi389/nakamise-mcp.git#5e80d937f652ed7bd5b846810c07be0939131894}
+    restart: on-failure
+    environment: &mcp-env
+      KIND: seller
+      API_URL: http://gateway:8080
+      IDENTITY_URL: http://identity:8080
+      CLIENT_SECRET: local-only
+      SEAL_KEY: local-only-local-only-local-only-local
+      PUBLIC_URL: http://127.0.0.1:${SELLER_MCP_PORT:-13011}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    ports: ["127.0.0.1:${SELLER_MCP_PORT:-13011}:8080"]
+
+  # AIが運営の仕事をするための入口（MCP）。
+  admin-mcp:
+    <<: *safe
+    build: *mcp
+    restart: on-failure
+    environment:
+      <<: *mcp-env
+      KIND: admin
+      PUBLIC_URL: http://127.0.0.1:${ADMIN_MCP_PORT:-13012}
+    ports: ["127.0.0.1:${ADMIN_MCP_PORT:-13012}:8080"]
 
   # 見本のサービス用に、誰にでもトークンを出す。
   devauth:

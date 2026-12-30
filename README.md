@@ -13,6 +13,8 @@ make down  # 止める（データは残る）
 | http://127.0.0.1:13000 | 購入画面 |
 | http://127.0.0.1:13001 | 出店者の画面 |
 | http://127.0.0.1:13002 | 運営の画面 |
+| http://127.0.0.1:13011/mcp | AIが出店者の仕事をするための入口（MCP） |
+| http://127.0.0.1:13012/mcp | AIが運営の仕事をするための入口（MCP） |
 | http://127.0.0.1:18025 | 送られたメール。外には送らず、ここに溜まる |
 | http://127.0.0.1:18080 | API の入口 |
 | http://127.0.0.1:18081 | identity（画面を手元で開発するとき用） |
@@ -22,7 +24,7 @@ make down  # 止める（データは残る）
 | http://127.0.0.1:18086 | ZITADEL の管理のAPI。`seed` と `e2e` が使う。ログインの画面の入口には出していない |
 | 127.0.0.1:15432 | PostgreSQL（`postgres` / `local-only`） |
 
-ポートは `STOREFRONT_PORT`、`SELLER_PORTAL_PORT`、`ADMIN_PORT`、`MAIL_PORT`、`GATEWAY_PORT`、`IDENTITY_PORT`、`TESTPAY_PORT`、`LOGIN_PORT`、`LOGIN_ADMIN_PORT`、`POSTGRES_PORT`、`DEVAUTH_PORT`、`TRACE_PORT` で変えられます。ログインの基盤は最初の起動でURLを覚えるため、`LOGIN_PORT` は最初に決めてください。
+ポートは `STOREFRONT_PORT`、`SELLER_PORTAL_PORT`、`ADMIN_PORT`、`SELLER_MCP_PORT`、`ADMIN_MCP_PORT`、`MAIL_PORT`、`GATEWAY_PORT`、`IDENTITY_PORT`、`TESTPAY_PORT`、`LOGIN_PORT`、`LOGIN_ADMIN_PORT`、`POSTGRES_PORT`、`DEVAUTH_PORT`、`TRACE_PORT` で変えられます。ログインの基盤は最初の起動でURLを覚えるため、`LOGIN_PORT` は最初に決めてください。
 
 ## 見本のアカウント
 
@@ -60,6 +62,18 @@ make down  # 止める（データは残る）
 本番では、配達から14日たった売上を毎月1日に締めます。手元ではすぐに試せるよう、配達が済んだらいつでも締められます（`compose.yaml` の `RETURN_WINDOW`）。ポイントも、本番では配達から14日後、手元では配達のすぐ後にもらえます（`EARN_AFTER`）。お気に入りの商品の入荷は、本番では30分以上売り切れていたときだけ、手元ではすぐに知らせます（`RESTOCK_AFTER`）。
 
 見本の店舗と商品は架空のものです。画像も含めて `seed/` にあります。
+
+## AIに仕事を任せる
+
+出店者と運営の画面でできることは、すべてAIからも行えます。Claude Code では、次のように登録します。
+
+```sh
+claude mcp add --transport http nakamise-seller http://127.0.0.1:13011/mcp
+claude mcp add --transport http nakamise-admin http://127.0.0.1:13012/mcp
+```
+
+Claude Code で `/mcp` を開いてログインし（見本のアカウントを使えます）、任せる範囲を選ぶと使えます。「新しい注文を確かめて」「審査を待つ商品を調べて」のように頼みます。
+手元の環境は外から見えないので、claude.ai やスマートフォンのアプリからはつなげません。使える操作と守りは [nakamise-mcp](https://github.com/tsutsumi389/nakamise-mcp) にあります。
 
 ## 運営の二段階認証を試す
 
@@ -104,7 +118,7 @@ http://127.0.0.1:18085 を開き、`Service` で最初に要求を受けるサ�
 CATALOG_SRC=../nakamise-catalog make up
 ```
 
-`SELLER_SRC`、`INVENTORY_SRC`、`ORDER_SRC`、`PAYMENT_SRC`、`FULFILLMENT_SRC`、`CUSTOMER_SRC`、`NOTIFICATION_SRC`、`SETTLEMENT_SRC`、`ACCOUNTING_SRC`、`IDENTITY_SRC`、`STOREFRONT_SRC`、`SELLER_PORTAL_SRC`、`ADMIN_SRC`、`PROMOTION_SRC`、`SEARCH_SRC`、`SUPPORT_SRC`、`ANALYTICS_SRC` も同じです。
+`SELLER_SRC`、`INVENTORY_SRC`、`ORDER_SRC`、`PAYMENT_SRC`、`FULFILLMENT_SRC`、`CUSTOMER_SRC`、`NOTIFICATION_SRC`、`SETTLEMENT_SRC`、`ACCOUNTING_SRC`、`IDENTITY_SRC`、`STOREFRONT_SRC`、`SELLER_PORTAL_SRC`、`ADMIN_SRC`、`MCP_SRC`、`PROMOTION_SRC`、`SEARCH_SRC`、`SUPPORT_SRC`、`ANALYTICS_SRC` も同じです。
 
 ## サービスを増やす
 

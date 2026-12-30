@@ -160,7 +160,7 @@ services:
 
   # ログインの基盤に nakamise の設定を入れる。
   identity-setup:
-    build: &identity ${IDENTITY_SRC:-https://github.com/tsutsumi389/nakamise-identity.git#f45270d03d6a5aacf8de28f5e136d0234e80f4a1}
+    build: &identity ${IDENTITY_SRC:-https://github.com/tsutsumi389/nakamise-identity.git#bb2373505cc68c6d3550a1761fd46913f670092c}
     entrypoint: ["/setup"]
     depends_on:
       zitadel: {condition: service_healthy}
@@ -321,7 +321,7 @@ services:
   # 売上の集計。
   analytics:
     <<: *service
-    build: ${ANALYTICS_SRC:-https://github.com/tsutsumi389/nakamise-analytics.git#09f399cbfef2d26e4c47ab526a19faa0e786befc}
+    build: ${ANALYTICS_SRC:-https://github.com/tsutsumi389/nakamise-analytics.git#76cbc4ae8cf63b5e0eb4db6faf6c4aafc3b92b0e}
     environment:
       <<: *env
       DATABASE_URL: postgres://analytics:local-only@postgres:5432/analytics
@@ -337,7 +337,7 @@ services:
     ports: ["127.0.0.1:${STOREFRONT_PORT:-13000}:3000"]
 
   seller-portal:
-    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#dcdd3b0db09f83f96347852897529ff9e164249d}
+    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#f1e7129527fad8aa66c58dc73bb5484ce9b6d916}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -347,7 +347,7 @@ services:
     ports: ["127.0.0.1:${SELLER_PORTAL_PORT:-13001}:8080"]
 
   admin:
-    build: ${ADMIN_SRC:-https://github.com/tsutsumi389/nakamise-admin.git#1c16984f7ed00a4690c9b73dc4cb77bcb549d21d}
+    build: ${ADMIN_SRC:-https://github.com/tsutsumi389/nakamise-admin.git#60d68d1ed3c96baf584a7721f705ae1168f9274f}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080

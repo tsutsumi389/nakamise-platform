@@ -180,6 +180,29 @@ func TestReviewMessageAndAnalytics(t *testing.T) {
 		r, err := g.owner.Analytics.GetShopReport(ctx, connect.NewRequest(&analyticsv1.GetShopReportRequest{ShopId: g.shop, Period: period}))
 		return err == nil && r.Msg.GetTotals().GetSalesYen() == 1600 && r.Msg.GetTotals().GetBuyers() == 1, err
 	})
+	customers := must[analyticsv1.GetShopCustomersResponse](t)(g.owner.Analytics.GetShopCustomers(ctx, connect.NewRequest(&analyticsv1.GetShopCustomersRequest{ShopId: g.shop, Period: period})))
+	if s := customers.GetSales(); s.GetFirstOrders() != 1 || s.GetFirstSalesYen() != 1600 || s.GetRepeatOrders() != 0 || customers.GetSegments()[0].GetBuyers() != 1 {
+		t.Fatalf("お客さまの集計が違います: %v", customers)
+	}
+	eventually(t, "商品がカテゴリと一緒に売れ筋に出る", 15*time.Second, func() (bool, error) {
+		req := &analyticsv1.ListProductRankingRequest{Period: period, PageSize: 100}
+		for {
+			r, err := admin.Analytics.ListProductRanking(ctx, connect.NewRequest(req))
+			if err != nil {
+				return false, err
+			}
+			if slices.ContainsFunc(r.Msg.GetProducts(), func(p *analyticsv1.RankedProduct) bool {
+				return p.GetProductId() == g.product && p.GetCategoryId() != "" && p.GetBuyers() == 1
+			}) {
+				return true, nil
+			}
+			if req.PageToken = r.Msg.GetNextPageToken(); req.PageToken == "" {
+				return false, nil
+			}
+		}
+	})
+	_, err = g.owner.Analytics.ListProductRanking(ctx, connect.NewRequest(&analyticsv1.ListProductRankingRequest{Period: period}))
+	wantCode(t, "店舗が見る全店舗の売れ筋", err, connect.CodePermissionDenied)
 	_, err = g.owner.Analytics.GetMallReport(ctx, connect.NewRequest(&analyticsv1.GetMallReportRequest{Period: period}))
 	wantCode(t, "店舗が見るモールの集計", err, connect.CodePermissionDenied)
 }

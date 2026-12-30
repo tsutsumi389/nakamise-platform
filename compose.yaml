@@ -160,7 +160,7 @@ services:
 
   # ログインの基盤に nakamise の設定を入れる。
   identity-setup:
-    build: &identity ${IDENTITY_SRC:-https://github.com/tsutsumi389/nakamise-identity.git#f45270d03d6a5aacf8de28f5e136d0234e80f4a1}
+    build: &identity ${IDENTITY_SRC:-https://github.com/tsutsumi389/nakamise-identity.git#bb2373505cc68c6d3550a1761fd46913f670092c}
     entrypoint: ["/setup"]
     depends_on:
       zitadel: {condition: service_healthy}

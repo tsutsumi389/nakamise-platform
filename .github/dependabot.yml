@@ -9,3 +9,7 @@ updates:
     groups:
       images:
         patterns: ["*"]
+    ignore:
+      # 18 から 19 のような大きな版上げは、いまのデータを移す作業が要るので、人が計画して行う。
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

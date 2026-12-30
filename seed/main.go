@@ -140,8 +140,11 @@ func seedShop(ctx context.Context, admin local.Clients, categories map[string]st
 		return err
 	}
 	if _, err := c.Seller.SetShippingRule(ctx, connect.NewRequest(&sellerv1.SetShippingRuleRequest{
-		ShopId: id, ShippingRule: &sellerv1.ShippingRule{FlatFeeYen: s.shippingFee, FreeThresholdYen: s.freeFrom},
+		ShopId: id, ShippingRule: &sellerv1.ShippingRule{FlatFeeYen: s.shippingFee, FreeThresholdYen: s.freeFrom, RegionalFees: s.regional},
 	})); err != nil {
+		return err
+	}
+	if _, err := c.Seller.SetShippingSchedule(ctx, connect.NewRequest(&sellerv1.SetShippingScheduleRequest{ShopId: id, ShippingSchedule: s.schedule})); err != nil {
 		return err
 	}
 	for _, p := range s.products {

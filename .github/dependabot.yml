@@ -1,0 +1,11 @@
+# compose.yaml のイメージに新しい版が出たら、まとめて1つのプルリクエストを出す。自動ではマージしない。
+# 自分たちのサービスはコミットIDで指定しているので、対象にならない。
+version: 2
+updates:
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      images:
+        patterns: ["*"]

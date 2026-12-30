@@ -1,12 +1,21 @@
 # ログインの画面と、その後ろの ZITADEL。
 http:
   routers:
+    # パスワードや番号を送る操作。同じ接続元からの総当たりを遅くする。
+    login-submit:
+      rule: PathPrefix(`/ui/v2/login`) && Method(`POST`)
+      service: login
+      middlewares: [slow]
     login:
       rule: PathPrefix(`/ui/v2/login`)
       service: login
     zitadel:
       rule: PathPrefix(`/`)
       service: zitadel
+  middlewares:
+    # 続けて60回まで、その後は1秒に1回。
+    slow:
+      rateLimit: {average: 1, burst: 60}
   services:
     login:
       loadBalancer:

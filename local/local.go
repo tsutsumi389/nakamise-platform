@@ -3,6 +3,7 @@ package local
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -114,6 +115,9 @@ func login(ctx context.Context, screen, email string) (Clients, error) {
 	}))
 	if err != nil {
 		return Clients{}, err
+	}
+	if done.Msg.GetSecondFactor() != nil {
+		return Clients{}, errors.New("二段階認証が要ります。seed と e2e は、REQUIRE_STAFF_MFA を付けずに make up した環境で動かしてください")
 	}
 	s := &session{login: id, token: done.Msg.GetSessionToken(), access: done.Msg.GetAccessToken(), viewer: done.Msg.GetViewer()}
 	auth := authorize(s.authorization)

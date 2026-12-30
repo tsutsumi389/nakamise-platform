@@ -2,7 +2,7 @@
 TEMPLATE_VERSION := 719489530da138e94d37b6f4d2306ee2fae05609
 NEW := go run github.com/tsutsumi389/nakamise-service-template/cmd/new@$(TEMPLATE_VERSION)
 
-.PHONY: up seed down e2e logs check samples secrets
+.PHONY: up seed down e2e logs check samples secrets audit
 
 # すべて起動し、見本の商品を入れる。
 up: samples
@@ -39,6 +39,10 @@ check:
 	go mod tidy -diff
 	go test ./devauth
 	docker compose config -q
+
+# 全サービスの、依存する部品の弱点を調べる。
+audit:
+	./audit/audit.sh
 
 # 秘密情報が混ざっていないかを、履歴を含めて調べる。
 secrets:

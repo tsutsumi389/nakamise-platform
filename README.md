@@ -60,6 +60,30 @@ make down  # 止める（データは残る）
 
 見本の店舗と商品は架空のものです。画像も含めて `seed/` にあります。
 
+## 運営の二段階認証を試す
+
+本番では、運営の画面に入るのに二段階認証が要ります。手元では切ってあります。`make up` の後に次を実行し、運営の画面にログインすると試せます。
+
+```sh
+REQUIRE_STAFF_MFA=true docker compose up -d identity
+```
+
+元に戻すには `docker compose up -d identity` を実行します。`make seed` と `make e2e` は、管理者がパスワードだけで入るので、元に戻してから使います。
+設定した認証アプリは残り、次からも番号を聞かれます。外し方は [nakamise-identity](https://github.com/tsutsumi389/nakamise-identity) の「ログインできなくなった人を助ける」にあります。
+
+## 弱点を調べる
+
+```sh
+make audit
+```
+
+`compose.yaml` に書いた版の全サービスについて、使っている部品に公開済みの弱点がないかを調べます。GitHub でも毎週月曜日に動き、見つかると失敗を知らせます。
+ログインの基盤（ZITADEL）などのイメージは、新しい版が出ると Dependabot がプルリクエストを出します。自動ではマージしません。ログインの基盤の弱点は乗っ取りにつながるので、早めに上げます。
+
+## イベントを出せるサービス
+
+NATS には、サービスごとの名前とパスワードでつなぎます。出せるイベントは自分のサービスのものだけで、保存したイベントは消せません（`deploy/nats/start.sh`）。
+
 ## 遅い処理を探す
 
 http://127.0.0.1:18085 を開き、`Service` で最初に要求を受けるサービス（注文なら `order`）を、`Operation` で操作（`PlaceOrder` など）を選んで `Find Traces` を押します。
@@ -82,7 +106,7 @@ CATALOG_SRC=../nakamise-catalog make up
 
 ## サービスを増やす
 
-1. `compose.yaml` にサービスを足し、`db-init` の `SERVICES` に名前を加える。
+1. `compose.yaml` にサービスを足し、`db-init` と `nats` の `SERVICES` に名前を加える。
 2. `deploy/gateway/routes.yaml` に入口を足す。
 
 ログインの要る画面や、他のサービスを呼ぶサービスは、`compose.yaml` の `CLIENTS` にも加えます。

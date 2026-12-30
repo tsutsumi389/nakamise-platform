@@ -19,12 +19,18 @@ make up && make e2e
 
 - `compose.yaml`: 全サービスの起動。各サービスの版をコミットIDで持つ。
 - `deploy/gateway/routes.yaml`: API の入口。`deploy/postgres/init.sh`: サービスごとのDBとユーザー。
-- `deploy/login/routes.yaml`: ログインの画面と ZITADEL を1つのURLにまとめる。
+- `deploy/login/routes.yaml`: ログインの画面と ZITADEL を1つのURLにまとめ、送信の回数を抑える。
+- `deploy/nats/start.sh`: サービスごとに、出せるイベントと受け取りの名前を決める。受信（`NewSubscriber`）を増やしたら、ここにも名前を足す。
+- `audit/audit.sh`: 依存する部品の弱点を調べる。
 - `devauth/`: 見本のサービス用のトークンの発行。ほかのサービスは identity のトークンだけを受け付ける。
 - `local/`: `seed` と `e2e` が使う、画面と同じ手順のログイン。
 - `seed/`: 見本の店舗、商品、クーポン。何度実行しても増えないように書く。
 - `e2e/`: サービスをまたぐ確認。`e2e` のビルドタグが付いている。
 - `.samples/`: ひな型から作る見本サービス。コミットしない。
+
+## ZITADEL の版を上げる
+
+`zitadel` と `zitadel-login` を同じ版にし、`make up` と `make e2e` を通します。画面の文が増えていたら、nakamise-identity の `cmd/setup/branding/login.ja.json` も、その版のものに入れ替えます。
 
 ## サービスの版を上げる
 

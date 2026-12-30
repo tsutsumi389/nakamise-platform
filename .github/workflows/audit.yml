@@ -1,0 +1,20 @@
+# 依存する部品に、新しく見つかった弱点がないかを毎週調べる。見つかると失敗し、GitHub が知らせる。
+name: audit
+on:
+  schedule:
+    - cron: "0 0 * * 1" # 日本時間の月曜 9:00
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: make audit

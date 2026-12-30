@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Password は、見本のアカウントに共通のパスワード。手元専用。
@@ -133,10 +134,19 @@ func PassLogin(ctx context.Context, authorizationURL, email string) (*url.URL, e
 		ID    string `json:"sessionId"`
 		Token string `json:"sessionToken"`
 	}
-	if err := zitadel(ctx, http.MethodPost, "/v2/sessions", t.login, map[string]any{"checks": map[string]any{
+	in := map[string]any{"checks": map[string]any{
 		"user": map[string]any{"loginName": email}, "password": map[string]any{"password": Password},
-	}}, &session); err != nil {
-		return nil, err
+	}}
+	// 作ったばかりのアカウントは、ZITADEL で引けるようになるまで少しかかる。
+	for wait := time.Now().Add(10 * time.Second); ; time.Sleep(200 * time.Millisecond) {
+		err := zitadel(ctx, http.MethodPost, "/v2/sessions", t.login, in, &session)
+		if e, ok := errors.AsType[*zitadelError](err); ok && e.status == http.StatusNotFound && time.Now().Before(wait) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		break
 	}
 	var done struct {
 		CallbackURL string `json:"callbackUrl"`

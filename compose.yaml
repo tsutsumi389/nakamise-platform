@@ -2,14 +2,20 @@
 # パスワードは手元専用で、本番では使わない。
 name: nakamise
 
+# 自分たちのサービスは、余分な権限を持たず、書き込めない状態で動かす。
+x-safe: &safe
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 x-service: &service
+  <<: *safe
   restart: on-failure
   depends_on:
     db-init: {condition: service_completed_successfully}
     nats: {condition: service_healthy}
 
 x-env: &env
-  NATS_URL: nats://nats:4222
   AUTH_ISSUER: http://identity.nakamise.local
   AUTH_JWKS_URL: http://identity:8080/jwks
   AUTH_AUDIENCE: nakamise
@@ -17,7 +23,6 @@ x-env: &env
 
 # 見本のサービスだけは、好きな権限のトークンで試せるようにする。
 x-sample-env: &sample-env
-  NATS_URL: nats://nats:4222
   AUTH_ISSUER: http://devauth.nakamise.local
   AUTH_JWKS_URL: http://devauth:8080/jwks
   AUTH_AUDIENCE: nakamise
@@ -65,15 +70,19 @@ services:
 
   nats:
     image: nats:2.12-alpine
-    command: ["-js", "-sd", "/data", "-m", "8222"]
-    volumes: ["nats:/data"]
+    # 出せるイベントを、サービスごとに決める。サービスを増やしたら、ここにも名前を足す。
+    entrypoint: ["sh", "/start.sh"]
+    environment:
+      SERVICE_NATS_PASSWORD: local-only
+      SERVICES: identity seller catalog inventory order payment fulfillment customer notification settlement accounting promotion search support analytics sample-reservation sample-activity
+    volumes: ["nats:/data", "./deploy/nats/start.sh:/start.sh:ro"]
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8222/healthz"]
       interval: 1s
       retries: 60
 
   gateway:
-    image: traefik:v3.6
+    image: traefik:v3.8
     command:
       # 1つのファイルではなく場所ごと渡す。git pull で入れ替わったファイルも、起動したまま読み直せる。
       - --providers.file.directory=/routes
@@ -83,7 +92,7 @@ services:
 
   # ログインの基盤。パスワード、パスキー、メールの確認を受け持つ。
   zitadel:
-    image: ghcr.io/zitadel/zitadel:v4.16.0
+    image: ghcr.io/zitadel/zitadel:v4.23.2
     restart: on-failure
     user: "0" # 最初の起動で、login に渡すファイルを書くため
     command: start-from-init --masterkey local-only-local-only-local-only
@@ -97,6 +106,7 @@ services:
       ZITADEL_TLS_ENABLED: "false"
       ZITADEL_DATABASE_POSTGRES_DSN: postgres://zitadel:local-only@postgres:5432/zitadel?sslmode=disable
       ZITADEL_DEFAULTINSTANCE_DEFAULTLANGUAGE: ja
+      ZITADEL_SYSTEMDEFAULTS_MULTIFACTORS_OTP_ISSUER: nakamise # 認証アプリに出る名前
       ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_REQUIRED: "true"
       ZITADEL_DEFAULTINSTANCE_FEATURES_LOGINV2_BASEURI: http://localhost:${LOGIN_PORT:-18083}/ui/v2/login/
       ZITADEL_OIDC_DEFAULTLOGINURLV2: http://localhost:${LOGIN_PORT:-18083}/ui/v2/login/login?authRequest=
@@ -122,7 +132,7 @@ services:
 
   # ログインの画面。
   login:
-    image: ghcr.io/zitadel/zitadel-login:v4.16.0
+    image: ghcr.io/zitadel/zitadel-login:v4.23.2
     restart: on-failure
     depends_on:
       # 画面の文を起動のときに覚えるので、設定が終わってから始める。
@@ -139,7 +149,7 @@ services:
 
   # ログインの画面と基盤を、1つのURLにまとめる。
   login-front:
-    image: traefik:v3.6
+    image: traefik:v3.8
     command:
       - --providers.file.filename=/routes.yaml
       - --entrypoints.web.address=:8080
@@ -148,7 +158,7 @@ services:
 
   # 送ったメールを受け取り、画面で見せる。外には送らない。
   mailpit:
-    image: axllent/mailpit:v1.28
+    image: axllent/mailpit:v1.35
     ports: ["127.0.0.1:${MAIL_PORT:-18025}:8025"]
 
   # 処理の追跡を集め、画面で見せる。止めると消える。
@@ -160,7 +170,8 @@ services:
 
   # ログインの基盤に nakamise の設定を入れる。
   identity-setup:
-    build: &identity ${IDENTITY_SRC:-https://github.com/tsutsumi389/nakamise-identity.git#bb2373505cc68c6d3550a1761fd46913f670092c}
+    <<: *safe
+    build: &identity ${IDENTITY_SRC:-https://github.com/tsutsumi389/nakamise-identity.git#2c025747ddd4507116e9526ddfcd257858b288bb}
     entrypoint: ["/setup"]
     depends_on:
       zitadel: {condition: service_healthy}
@@ -172,6 +183,7 @@ services:
     volumes: ["login-tokens:/tokens:ro", "identity:/home/nonroot"]
 
   identity:
+    <<: *safe
     build: *identity
     restart: on-failure
     depends_on:
@@ -180,55 +192,64 @@ services:
     environment:
       <<: [*env, *login]
       DATABASE_URL: postgres://identity:local-only@postgres:5432/identity
+      NATS_URL: nats://identity:local-only@nats:4222
       AUTH_JWKS_URL: http://127.0.0.1:8080/jwks
       OIDC_CREDENTIALS_FILE: /home/nonroot/oidc.json
       SIGNING_KEYS_FILE: /home/nonroot/signing-keys.json
       FIRST_ADMIN_EMAIL: admin@example.com
+      # 本番では必ず求める。手元では、見本のアカウントですぐに入れるように切る。
+      REQUIRE_STAFF_MFA: ${REQUIRE_STAFF_MFA:-false}
     volumes: ["identity:/home/nonroot:ro"]
     ports: ["127.0.0.1:${IDENTITY_PORT:-18081}:8080"]
 
   seller:
     <<: *service
-    build: ${SELLER_SRC:-https://github.com/tsutsumi389/nakamise-seller.git#545bc44cfb43b793d7c6954ee957331360c27ccb}
+    build: ${SELLER_SRC:-https://github.com/tsutsumi389/nakamise-seller.git#a81257dfcfc96297aeeaf5ee14ae21b8847a713b}
     environment:
       <<: *env
       DATABASE_URL: postgres://seller:local-only@postgres:5432/seller
+      NATS_URL: nats://seller:local-only@nats:4222
 
   catalog:
     <<: *service
-    build: ${CATALOG_SRC:-https://github.com/tsutsumi389/nakamise-catalog.git#dcd33fb0eb016cc58263a418d84ee25c7fed722a}
+    build: ${CATALOG_SRC:-https://github.com/tsutsumi389/nakamise-catalog.git#5c89aeff52d70838e5ca929b681717413ac7c43f}
     environment:
       <<: *env
       DATABASE_URL: postgres://catalog:local-only@postgres:5432/catalog
+      NATS_URL: nats://catalog:local-only@nats:4222
 
   inventory:
     <<: *service
-    build: ${INVENTORY_SRC:-https://github.com/tsutsumi389/nakamise-inventory.git#23fb3db9df4b9aa4cd747604a5656de7b1b809f5}
+    build: ${INVENTORY_SRC:-https://github.com/tsutsumi389/nakamise-inventory.git#4d45f0b2129a7999c79ff5bbad3073ad12b5f27f}
     environment:
       <<: *env
       DATABASE_URL: postgres://inventory:local-only@postgres:5432/inventory
+      NATS_URL: nats://inventory:local-only@nats:4222
 
   order:
     <<: *service
-    build: ${ORDER_SRC:-https://github.com/tsutsumi389/nakamise-order.git#7698c594964d4a336725b0721041b8a6dff2434d}
+    build: ${ORDER_SRC:-https://github.com/tsutsumi389/nakamise-order.git#a6cf175661e1fdd4235620a87e7dc3068dd5de63}
     environment:
       <<: *env
       DATABASE_URL: postgres://order:local-only@postgres:5432/order
+      NATS_URL: nats://order:local-only@nats:4222
       API_URL: http://gateway:8080
       SERVICE_TOKEN_URL: http://order:local-only@identity:8080/token
       RETURN_ORIGINS: http://127.0.0.1:${STOREFRONT_PORT:-13000},http://localhost:${STOREFRONT_PORT:-13000}
 
   payment:
     <<: *service
-    build: ${PAYMENT_SRC:-https://github.com/tsutsumi389/nakamise-payment.git#613b00988fcf8a81cb93d679eec8734912e54d6c}
+    build: ${PAYMENT_SRC:-https://github.com/tsutsumi389/nakamise-payment.git#ac6c6c26434f76954819120fc2cbba9005b9cc51}
     environment:
       <<: *env
       DATABASE_URL: postgres://payment:local-only@postgres:5432/payment
+      NATS_URL: nats://payment:local-only@nats:4222
       TESTPAY_URL: http://testpay:8080
 
   # 決済代行会社の代わり。お金は動かない。
   testpay:
-    build: ${PAYMENT_SRC:-https://github.com/tsutsumi389/nakamise-payment.git#613b00988fcf8a81cb93d679eec8734912e54d6c}
+    <<: *safe
+    build: ${PAYMENT_SRC:-https://github.com/tsutsumi389/nakamise-payment.git#ac6c6c26434f76954819120fc2cbba9005b9cc51}
     entrypoint: ["/testpay"]
     restart: on-failure
     environment:
@@ -239,27 +260,30 @@ services:
 
   fulfillment:
     <<: *service
-    build: ${FULFILLMENT_SRC:-https://github.com/tsutsumi389/nakamise-fulfillment.git#f7314a8cbafded9aca03f186f766ba56f6692628}
+    build: ${FULFILLMENT_SRC:-https://github.com/tsutsumi389/nakamise-fulfillment.git#d9487063ef5ae48e0e33be0ab52f38ecb1560077}
     environment:
       <<: *env
       DATABASE_URL: postgres://fulfillment:local-only@postgres:5432/fulfillment
+      NATS_URL: nats://fulfillment:local-only@nats:4222
 
   customer:
     <<: *service
-    build: ${CUSTOMER_SRC:-https://github.com/tsutsumi389/nakamise-customer.git#cf95ed26c42964829a3c7d75298cc636a637a800}
+    build: ${CUSTOMER_SRC:-https://github.com/tsutsumi389/nakamise-customer.git#6dd67dce1bd90f5c964cf5e13c217e4ab393d505}
     environment:
       <<: *env
       # 本番では、30分以上売り切れていた商品だけを、お気に入りに入れた人に知らせる。
       RESTOCK_AFTER: 0s
       DATABASE_URL: postgres://customer:local-only@postgres:5432/customer
+      NATS_URL: nats://customer:local-only@nats:4222
 
   # 出店者への支払い。手元では、配達が済むとすぐに締められる。
   settlement:
     <<: *service
-    build: ${SETTLEMENT_SRC:-https://github.com/tsutsumi389/nakamise-settlement.git#09d3e313aebed8a1c73ad4773dabaed8acac439e}
+    build: ${SETTLEMENT_SRC:-https://github.com/tsutsumi389/nakamise-settlement.git#a3e1db28480ff395cc878147e31cd2b9743f6e3b}
     environment:
       <<: *env
       DATABASE_URL: postgres://settlement:local-only@postgres:5432/settlement
+      NATS_URL: nats://settlement:local-only@nats:4222
       OPERATOR_NAME: 株式会社見本モール
       OPERATOR_REGISTRATION_NUMBER: T1234567890123
       RETURN_WINDOW: 0s
@@ -267,10 +291,11 @@ services:
   # 会計の記録、請求書、お金の突き合わせ。手元では、すぐに結果が見えるように短い間隔で突き合わせる。
   accounting:
     <<: *service
-    build: ${ACCOUNTING_SRC:-https://github.com/tsutsumi389/nakamise-accounting.git#6ff6c73b5d3dd051c59ae567e29f59aaf6927f4c}
+    build: ${ACCOUNTING_SRC:-https://github.com/tsutsumi389/nakamise-accounting.git#42bd8a471ec510f73c8ba9b0fa35d55370d70051}
     environment:
       <<: *env
       DATABASE_URL: postgres://accounting:local-only@postgres:5432/accounting
+      NATS_URL: nats://accounting:local-only@nats:4222
       API_URL: http://gateway:8080
       SERVICE_TOKEN_URL: http://accounting:local-only@identity:8080/token
       RECONCILE_INTERVAL: 10s
@@ -279,10 +304,11 @@ services:
   # お客さまと店舗へのメール。手元では mailpit に溜まる。
   notification:
     <<: *service
-    build: ${NOTIFICATION_SRC:-https://github.com/tsutsumi389/nakamise-notification.git#392e0b4be3b6e27d007ec7a19ae632ede170eb1d}
+    build: ${NOTIFICATION_SRC:-https://github.com/tsutsumi389/nakamise-notification.git#3e5a9e83d9b4b1fbaf31916babeee171d8031038}
     environment:
       <<: *env
       DATABASE_URL: postgres://notification:local-only@postgres:5432/notification
+      NATS_URL: nats://notification:local-only@nats:4222
       API_URL: http://gateway:8080
       IDENTITY_URL: http://identity:8080
       SERVICE_TOKEN_URL: http://notification:local-only@identity:8080/token
@@ -294,42 +320,48 @@ services:
   # クーポンとポイント。手元では、配達が済むとすぐにポイントを渡す。
   promotion:
     <<: *service
-    build: ${PROMOTION_SRC:-https://github.com/tsutsumi389/nakamise-promotion.git#cb0dff7ca12208ef448d588cf84b320b3bda479b}
+    build: ${PROMOTION_SRC:-https://github.com/tsutsumi389/nakamise-promotion.git#ce73460d58d73d5e5ad8782d95eb4c504f7f4c05}
     environment:
       <<: *env
       DATABASE_URL: postgres://promotion:local-only@postgres:5432/promotion
+      NATS_URL: nats://promotion:local-only@nats:4222
       EARN_AFTER: 0s
 
   # 商品の検索と、関連する商品。
   search:
     <<: *service
-    build: ${SEARCH_SRC:-https://github.com/tsutsumi389/nakamise-search.git#17ebeb846fd28a6bc997c7fb36ae8aeebee0c66a}
+    build: ${SEARCH_SRC:-https://github.com/tsutsumi389/nakamise-search.git#176821ab49d8158119dee530cf74c2b9b0ff4881}
     environment:
       <<: *env
       DATABASE_URL: postgres://search:local-only@postgres:5432/search
+      NATS_URL: nats://search:local-only@nats:4222
       API_URL: http://gateway:8080
       SERVICE_TOKEN_URL: http://search:local-only@identity:8080/token
 
   # 問い合わせ、通報、レビュー。
   support:
     <<: *service
-    build: ${SUPPORT_SRC:-https://github.com/tsutsumi389/nakamise-support.git#6c6b1b24a574c8216007250ada29f8c86909d894}
+    build: ${SUPPORT_SRC:-https://github.com/tsutsumi389/nakamise-support.git#afc936d6797f318b1b632f1385289b80b7f7e57a}
     environment:
       <<: *env
       DATABASE_URL: postgres://support:local-only@postgres:5432/support
+      NATS_URL: nats://support:local-only@nats:4222
       API_URL: http://gateway:8080
       SERVICE_TOKEN_URL: http://support:local-only@identity:8080/token
 
   # 売上の集計。
   analytics:
     <<: *service
-    build: ${ANALYTICS_SRC:-https://github.com/tsutsumi389/nakamise-analytics.git#76cbc4ae8cf63b5e0eb4db6faf6c4aafc3b92b0e}
+    build: ${ANALYTICS_SRC:-https://github.com/tsutsumi389/nakamise-analytics.git#96059c01cfab82c08fb27ca714ef5b90a791a4b9}
     environment:
       <<: *env
       DATABASE_URL: postgres://analytics:local-only@postgres:5432/analytics
+      NATS_URL: nats://analytics:local-only@nats:4222
 
   storefront:
-    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#cd82618e4e20a8d7673ae2f41577875bea496fd7}
+    <<: *safe
+    read_only: false # Next.js が、画面の写しを自分の場所に書く
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#429e8f581ac2ff5abc26c85f65a89fd470091492}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -339,7 +371,8 @@ services:
     ports: ["127.0.0.1:${STOREFRONT_PORT:-13000}:3000"]
 
   seller-portal:
-    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#408f546a4357e609ac87fa3cbcdca26d7f551a98}
+    <<: *safe
+    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#3e8e41453c28296bd15c61eae6113c32fa0f2db2}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -349,7 +382,8 @@ services:
     ports: ["127.0.0.1:${SELLER_PORTAL_PORT:-13001}:8080"]
 
   admin:
-    build: ${ADMIN_SRC:-https://github.com/tsutsumi389/nakamise-admin.git#c0845e2666b30866ba8de4055c900d97f589518a}
+    <<: *safe
+    build: ${ADMIN_SRC:-https://github.com/tsutsumi389/nakamise-admin.git#2a8106438c406273c9c2fba64c64e75a18d86ba5}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -360,6 +394,7 @@ services:
 
   # 見本のサービス用に、誰にでもトークンを出す。
   devauth:
+    <<: *safe
     build: {context: ., dockerfile: devauth/Dockerfile}
     environment:
       ISSUER: http://devauth.nakamise.local
@@ -372,6 +407,7 @@ services:
     environment:
       <<: *sample-env
       DATABASE_URL: postgres://sample-reservation:local-only@postgres:5432/sample-reservation
+      NATS_URL: nats://sample-reservation:local-only@nats:4222
 
   sample-activity:
     <<: *service
@@ -379,6 +415,7 @@ services:
     environment:
       <<: *sample-env
       DATABASE_URL: postgres://sample-activity:local-only@postgres:5432/sample-activity
+      NATS_URL: nats://sample-activity:local-only@nats:4222
 
 volumes:
   login-tokens:

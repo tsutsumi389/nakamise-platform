@@ -71,7 +71,7 @@ services:
     entrypoint: ["sh", "/init.sh"]
 
   nats:
-    image: nats:2.12-alpine
+    image: nats:2.15-alpine
     # 出せるイベントを、サービスごとに決める。サービスを増やしたら、ここにも名前を足す。
     entrypoint: ["sh", "/start.sh"]
     environment:

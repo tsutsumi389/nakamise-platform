@@ -131,6 +131,7 @@ func seedShop(ctx context.Context, admin local.Clients, categories map[string]st
 	}
 	var id string
 	var status sellerv1.ShopStatus
+	var before *sellerv1.ShopDesign
 	err = retry(ctx, func() error {
 		res, err := c.Seller.ApplyShop(ctx, connect.NewRequest(&sellerv1.ApplyShopRequest{
 			Profile: &sellerv1.ShopProfile{
@@ -143,7 +144,7 @@ func seedShop(ctx context.Context, admin local.Clients, categories map[string]st
 		if err != nil {
 			return err
 		}
-		id, status = res.Msg.GetShop().GetId(), res.Msg.GetShop().GetStatus()
+		id, status, before = res.Msg.GetShop().GetId(), res.Msg.GetShop().GetStatus(), res.Msg.GetShop().GetDesign()
 		return nil
 	})
 	if err != nil {
@@ -182,10 +183,38 @@ func seedShop(ctx context.Context, admin local.Clients, categories map[string]st
 		}
 		products[p.image] = productID
 	}
+	// 見た目を直した後に実行しても、元に戻さない。
+	if proto.Size(before) == 0 {
+		if _, err := c.Seller.SetShopDesign(ctx, connect.NewRequest(&sellerv1.SetShopDesignRequest{ShopId: id, Design: s.design.toProto(products)})); err != nil {
+			return err
+		}
+	}
 	if s.coupon != nil {
 		return seedCoupon(ctx, c, id, s.coupon)
 	}
 	return nil
+}
+
+func image(name string) string {
+	if name == "" {
+		return ""
+	}
+	return imageBase + name + ".png"
+}
+
+func (d design) toProto(products map[string]string) *sellerv1.ShopDesign {
+	res := &sellerv1.ShopDesign{
+		LogoUrl: image(d.logo), CoverImageUrl: image(d.cover), Tagline: d.tagline, Color: d.color, Announcement: d.announcement,
+		CoverLayout: d.layout, HeadingFont: d.font, ProductLayout: d.list,
+	}
+	for _, s := range d.sections {
+		section := &sellerv1.ShopSection{Heading: s.heading, Text: s.text, ImageUrl: image(s.image)}
+		for _, p := range s.products {
+			section.ProductIds = append(section.ProductIds, products[p])
+		}
+		res.Sections = append(res.Sections, section)
+	}
+	return res
 }
 
 // closeOld は、ログインの仕組みができる前に入れた、同じ名前の見本の店舗を閉じる。
@@ -215,7 +244,7 @@ func seedProduct(ctx context.Context, admin, c local.Clients, shopID, categoryID
 	req := &catalogv1.CreateProductRequest{
 		ShopId: shopID, IdempotencyKey: "seed-" + p.image,
 		Content: &catalogv1.ProductContent{
-			Name: p.name, Description: p.description, CategoryId: categoryID, ImageUrls: []string{imageBase + p.image + ".png"}, TaxCategory: tax, Options: p.options,
+			Name: p.name, Description: p.description, CategoryId: categoryID, ImageUrls: []string{image(p.image)}, TaxCategory: tax, Options: p.options,
 		},
 	}
 	for i, k := range p.skus {

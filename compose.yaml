@@ -368,7 +368,7 @@ services:
   storefront:
     <<: *safe
     read_only: false # Next.js が、画面の写しを自分の場所に書く
-    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#44485bb24e57a35fd093c4d36cd85f88f9abce7e}
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#0735e55f70219388a1d8c6e203a7a81172a49f04}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -379,7 +379,7 @@ services:
 
   seller-portal:
     <<: *safe
-    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#34edc3880d51f3f4763e606b03590417bc5ac54c}
+    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#b660cc9dd53fc73eda63a36d0d96905a44d4042b}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -390,7 +390,7 @@ services:
 
   admin:
     <<: *safe
-    build: ${ADMIN_SRC:-https://github.com/tsutsumi389/nakamise-admin.git#78ec8846f0c56a1392a38d8721b037f373df1860}
+    build: ${ADMIN_SRC:-https://github.com/tsutsumi389/nakamise-admin.git#1a992855e065213c8e2460ae7dc25462c3649347}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080

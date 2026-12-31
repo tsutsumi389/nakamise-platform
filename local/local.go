@@ -72,6 +72,7 @@ type Clients struct {
 	Settlement   settlementv1connect.SettlementServiceClient
 	Accounting   accountingv1connect.AccountingServiceClient
 	Analytics    analyticsv1connect.AnalyticsServiceClient
+	Experiments  analyticsv1connect.ExperimentServiceClient
 	Promotion    promotionv1connect.PromotionServiceClient
 	Search       searchv1connect.SearchServiceClient
 	Support      supportv1connect.SupportServiceClient
@@ -140,6 +141,7 @@ func login(ctx context.Context, screen, email string) (Clients, error) {
 		Settlement:   settlementv1connect.NewSettlementServiceClient(http.DefaultClient, Gateway, auth),
 		Accounting:   accountingv1connect.NewAccountingServiceClient(http.DefaultClient, Gateway, auth),
 		Analytics:    analyticsv1connect.NewAnalyticsServiceClient(http.DefaultClient, Gateway, auth),
+		Experiments:  analyticsv1connect.NewExperimentServiceClient(http.DefaultClient, Gateway, auth),
 		Promotion:    promotionv1connect.NewPromotionServiceClient(http.DefaultClient, Gateway, auth),
 		Search:       searchv1connect.NewSearchServiceClient(http.DefaultClient, Gateway, auth),
 		Support:      supportv1connect.NewSupportServiceClient(http.DefaultClient, Gateway, auth),

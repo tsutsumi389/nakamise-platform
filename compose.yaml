@@ -359,7 +359,7 @@ services:
   # 売上の集計。
   analytics:
     <<: *service
-    build: ${ANALYTICS_SRC:-https://github.com/tsutsumi389/nakamise-analytics.git#b9accef1eb37bd72eb2fd42e866d4c738f6c552d}
+    build: ${ANALYTICS_SRC:-https://github.com/tsutsumi389/nakamise-analytics.git#8bfe82f12cb8c1267a638b5284e4317e2917d0a6}
     environment:
       <<: *env
       DATABASE_URL: postgres://analytics:local-only@postgres:5432/analytics
@@ -368,7 +368,7 @@ services:
   storefront:
     <<: *safe
     read_only: false # Next.js が、画面の写しを自分の場所に書く
-    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#1e56b6544f865a5736405d551f34cd817f657c1b}
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#3dbf1a2d049084dd81f07e442eb8c661bfd939bf}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -390,7 +390,7 @@ services:
 
   admin:
     <<: *safe
-    build: ${ADMIN_SRC:-https://github.com/tsutsumi389/nakamise-admin.git#7a54d3704ae13a2a975a800c811ff1b209a88beb}
+    build: ${ADMIN_SRC:-https://github.com/tsutsumi389/nakamise-admin.git#08baaa506c58ea3bd5e75959c240d6a750d14162}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -402,7 +402,7 @@ services:
   # AIが出店者の仕事をするための入口（MCP）。
   seller-mcp:
     <<: *safe
-    build: &mcp ${MCP_SRC:-https://github.com/tsutsumi389/nakamise-mcp.git#45f05b6fda8c20bf53be340785d37f023747e4ec}
+    build: &mcp ${MCP_SRC:-https://github.com/tsutsumi389/nakamise-mcp.git#5bfce405724fe2e905dba001568bb5b8b1b51050}
     restart: on-failure
     environment: &mcp-env
       KIND: seller

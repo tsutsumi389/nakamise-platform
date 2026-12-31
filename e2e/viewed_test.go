@@ -54,7 +54,7 @@ func TestViewedAndRecommended(t *testing.T) {
 	}
 
 	// 同じ言葉に合う商品でも、見た商品と同じ店舗の商品が、ほかの店舗の同じ条件の商品より先に出る。
-	const note = "に近いものを上げています"
+	const note = "おすすめ順に"
 	search := "/?q=" + url.QueryEscape("確認")
 	eventually(t, "検索で、見た商品に近いものが先に出る", 15*time.Second, func() (bool, error) {
 		_, body := page(t, search, cookie)

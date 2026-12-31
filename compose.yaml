@@ -368,7 +368,7 @@ services:
   storefront:
     <<: *safe
     read_only: false # Next.js が、画面の写しを自分の場所に書く
-    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#1792d7928470bbdaa97fc356366d6914e02929a6}
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#1e56b6544f865a5736405d551f34cd817f657c1b}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080

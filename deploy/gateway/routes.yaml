@@ -10,6 +10,9 @@ http:
     catalog-feature:
       rule: PathPrefix(`/nakamise.catalog.v1.FeatureService/`)
       service: catalog
+    catalog-image-test:
+      rule: PathPrefix(`/nakamise.catalog.v1.ImageTestService/`)
+      service: catalog
     inventory:
       rule: PathPrefix(`/nakamise.inventory.v1.InventoryService/`)
       service: inventory

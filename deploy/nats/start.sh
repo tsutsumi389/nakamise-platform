@@ -18,7 +18,7 @@ stream=NAKAMISE_EVENTS
       *) package=$name ;;
     esac
     case $name in
-      analytics) consumers="$name $name-products" ;;
+      analytics) consumers="$name $name-products $name-image-tests" ;;
       notification) consumers="$name $name-favorites" ;;
       *) consumers=$name ;;
     esac

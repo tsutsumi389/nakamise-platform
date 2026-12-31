@@ -15,6 +15,40 @@ import (
 	"github.com/tsutsumi389/nakamise-platform/local"
 )
 
+// post は、購入画面が開いた後にブラウザーから送る記録を、代わりに送る。
+func post(t *testing.T, path, body string, cookies ...string) []*http.Cookie {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, local.Storefront+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	req.Header.Set("Cookie", strings.Join(cookies, "; "))
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusNoContent {
+		t.Fatalf("%s: %d", path, res.StatusCode)
+	}
+	return res.Cookies()
+}
+
+// trialOf は、購入画面がA/Bテストを知るのを待ち、新しいブラウザーの番号を返す。
+func trialOf(t *testing.T, product string) (trial string) {
+	t.Helper()
+	eventually(t, "購入画面がA/Bテストを知り、番号を作る", 30*time.Second, func() (bool, error) {
+		for _, c := range post(t, "/viewed/record", product) {
+			if strings.HasSuffix(c.Name, "storefront-trial") {
+				trial = c.Name + "=" + c.Value
+			}
+		}
+		return trial != "", nil
+	})
+	return trial
+}
+
 // A/Bテストを始めると、購入画面がブラウザーを振り分けて、見た人を1回だけ数えることを確かめる。
 func TestExperiment(t *testing.T) {
 	t.Parallel()
@@ -44,45 +78,19 @@ func TestExperiment(t *testing.T) {
 	}
 	defer func() { _, _ = finish() }() // 途中で失敗しても、手元の見せ方を残さない
 
-	post := func(path, body string, cookies ...string) []*http.Cookie {
-		t.Helper()
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, local.Storefront+path, strings.NewReader(body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header.Set("Sec-Fetch-Site", "same-origin")
-		req.Header.Set("Cookie", strings.Join(cookies, "; "))
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = res.Body.Close()
-		if res.StatusCode != http.StatusNoContent {
-			t.Fatalf("%s: %d", path, res.StatusCode)
-		}
-		return res.Cookies()
-	}
-	var trial string
-	eventually(t, "購入画面が実験を知り、番号を作る", 30*time.Second, func() (bool, error) {
-		for _, c := range post("/viewed/record", seen.product) {
-			if strings.HasSuffix(c.Name, "storefront-trial") {
-				trial = c.Name + "=" + c.Value
-			}
-		}
-		return trial != "", nil
-	})
+	trial := trialOf(t, seen.product)
 	visitors := func(r *analyticsv1.ExperimentResult) int64 { return r.GetA().GetVisitors() + r.GetB().GetVisitors() }
 	// ほかの場所の実験があると、この実験を知る前に番号ができる。知るまでの記録は残らないので、数えられるまで送る。
 	eventually(t, "見た人を数える", 30*time.Second, func() (bool, error) {
-		post("/experiments/record", id, trial)
+		post(t, "/experiments/record", id, trial)
 		res, err := admin.Experiments.GetExperiment(ctx, connect.NewRequest(&analyticsv1.GetExperimentRequest{ExperimentId: id}))
 		if err != nil {
 			return false, err
 		}
 		return visitors(res.Msg.GetResult()) > 0, nil
 	})
-	post("/experiments/record", id, trial)
-	post("/experiments/record", id) // 番号のないブラウザーは数えない
+	post(t, "/experiments/record", id, trial)
+	post(t, "/experiments/record", id) // 番号のないブラウザーは数えない
 	res := must[analyticsv1.FinishExperimentResponse](t)(finish())
 	if n := visitors(res.GetResult()); n != 1 {
 		t.Fatalf("見た人は %d 人", n)

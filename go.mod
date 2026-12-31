@@ -6,7 +6,7 @@ require (
 	connectrpc.com/connect v1.21.1
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/modelcontextprotocol/go-sdk v1.9.1
-	github.com/tsutsumi389/nakamise-contracts v0.0.0-20261231003406-de8e1a76e2ac
+	github.com/tsutsumi389/nakamise-contracts v0.0.0-20261231022014-ca11a6800164
 	google.golang.org/protobuf v1.36.12
 )
 

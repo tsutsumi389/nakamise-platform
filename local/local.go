@@ -62,6 +62,7 @@ type Clients struct {
 	Seller       sellerv1connect.SellerServiceClient
 	Catalog      catalogv1connect.CatalogServiceClient
 	Feature      catalogv1connect.FeatureServiceClient
+	ImageTests   catalogv1connect.ImageTestServiceClient
 	Inventory    inventoryv1connect.InventoryServiceClient
 	Order        orderv1connect.OrderServiceClient
 	Payment      paymentv1connect.PaymentServiceClient
@@ -131,6 +132,7 @@ func login(ctx context.Context, screen, email string) (Clients, error) {
 		Seller:       sellerv1connect.NewSellerServiceClient(http.DefaultClient, Gateway, auth),
 		Catalog:      catalogv1connect.NewCatalogServiceClient(http.DefaultClient, Gateway, auth),
 		Feature:      catalogv1connect.NewFeatureServiceClient(http.DefaultClient, Gateway, auth),
+		ImageTests:   catalogv1connect.NewImageTestServiceClient(http.DefaultClient, Gateway, auth),
 		Inventory:    inventoryv1connect.NewInventoryServiceClient(http.DefaultClient, Gateway, auth),
 		Order:        orderv1connect.NewOrderServiceClient(http.DefaultClient, Gateway, auth),
 		Payment:      paymentv1connect.NewPaymentServiceClient(http.DefaultClient, Gateway, auth),

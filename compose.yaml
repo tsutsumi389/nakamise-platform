@@ -211,7 +211,7 @@ services:
 
   seller:
     <<: *service
-    build: ${SELLER_SRC:-https://github.com/tsutsumi389/nakamise-seller.git#c1daa202c2b884b408b77b986a9fb383d4d65fc3}
+    build: ${SELLER_SRC:-https://github.com/tsutsumi389/nakamise-seller.git#e26b96808e756df1fcb1df86a0dc489516d620f8}
     environment:
       <<: *env
       DATABASE_URL: postgres://seller:local-only@postgres:5432/seller
@@ -368,7 +368,7 @@ services:
   storefront:
     <<: *safe
     read_only: false # Next.js が、画面の写しを自分の場所に書く
-    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#b9d769375fee6e53a4a8aca3b71198d3eb3dba77}
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#768716831c409acf876b8b45c7657c8584c0a6f3}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -379,7 +379,7 @@ services:
 
   seller-portal:
     <<: *safe
-    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#593da3f745b307ede61374b76fe288d20339597b}
+    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#fde7034529515d1e319346d9c62574f0c8e2c744}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080

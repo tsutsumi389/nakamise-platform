@@ -5,6 +5,7 @@ package e2e
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -16,7 +17,7 @@ import (
 	"github.com/tsutsumi389/nakamise-platform/local"
 )
 
-// 見た商品がブラウザーに残り、トップに出て、一緒に買われた商品がおすすめに出ることを確かめる。
+// 見た商品がブラウザーに残り、トップに出て、検索の並びに使われ、一緒に買われた商品がおすすめに出ることを確かめる。
 func TestViewedAndRecommended(t *testing.T) {
 	t.Parallel()
 	ctx, seen, other := t.Context(), openShop(t, 3), openShop(t, 3)
@@ -50,6 +51,21 @@ func TestViewedAndRecommended(t *testing.T) {
 	})
 	if _, body := page(t, "/"); strings.Contains(body, "最近見た商品") {
 		t.Fatal("何も見ていない人に、最近見た商品が出ます")
+	}
+
+	// 同じ言葉に合う商品でも、見た商品と同じ店舗の商品が、ほかの店舗の同じ条件の商品より先に出る。
+	const note = "おすすめ順に"
+	search := "/?q=" + url.QueryEscape("確認")
+	eventually(t, "検索で、見た商品に近いものが先に出る", 15*time.Second, func() (bool, error) {
+		_, body := page(t, search, cookie)
+		near, far := strings.Index(body, "/products/"+seen.product), strings.Index(body, "/products/"+other.product)
+		return strings.Contains(body, note) && near >= 0 && (far < 0 || near < far), nil
+	})
+	if _, body := page(t, search); strings.Contains(body, note) {
+		t.Fatal("何も見ていない人の検索も、並べ方が変わります")
+	}
+	if _, body := page(t, search+"&sort=new", cookie); strings.Contains(body, note) {
+		t.Fatal("選んだ並べ方まで変わります")
 	}
 
 	buyer := member(t)

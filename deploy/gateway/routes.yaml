@@ -46,6 +46,9 @@ http:
     analytics:
       rule: PathPrefix(`/nakamise.analytics.v1.AnalyticsService/`)
       service: analytics
+    analytics-experiment:
+      rule: PathPrefix(`/nakamise.analytics.v1.ExperimentService/`)
+      service: analytics
     sample-reservation:
       rule: PathPrefix(`/nakamise.sample.v1.ReservationService/`)
       service: sample-reservation

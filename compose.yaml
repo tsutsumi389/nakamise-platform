@@ -219,7 +219,7 @@ services:
 
   catalog:
     <<: *service
-    build: ${CATALOG_SRC:-https://github.com/tsutsumi389/nakamise-catalog.git#40e1fc2567dd58ae168556249ae4f4746776ff1e}
+    build: ${CATALOG_SRC:-https://github.com/tsutsumi389/nakamise-catalog.git#39b4a79337bd7f93425fb028907af7fc735dfa5a}
     environment:
       <<: *env
       DATABASE_URL: postgres://catalog:local-only@postgres:5432/catalog
@@ -359,7 +359,7 @@ services:
   # 売上の集計。
   analytics:
     <<: *service
-    build: ${ANALYTICS_SRC:-https://github.com/tsutsumi389/nakamise-analytics.git#8bfe82f12cb8c1267a638b5284e4317e2917d0a6}
+    build: ${ANALYTICS_SRC:-https://github.com/tsutsumi389/nakamise-analytics.git#56cda5a2f5e8ca479ac2a5277d9924a5ce34f95c}
     environment:
       <<: *env
       DATABASE_URL: postgres://analytics:local-only@postgres:5432/analytics
@@ -368,7 +368,7 @@ services:
   storefront:
     <<: *safe
     read_only: false # Next.js が、画面の写しを自分の場所に書く
-    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#3dbf1a2d049084dd81f07e442eb8c661bfd939bf}
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#44485bb24e57a35fd093c4d36cd85f88f9abce7e}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -379,7 +379,7 @@ services:
 
   seller-portal:
     <<: *safe
-    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#80ab2ad6a16e26022d14f7a1bf3fa508293f9909}
+    build: ${SELLER_PORTAL_SRC:-https://github.com/tsutsumi389/nakamise-seller-portal.git#34edc3880d51f3f4763e606b03590417bc5ac54c}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -402,7 +402,7 @@ services:
   # AIが出店者の仕事をするための入口（MCP）。
   seller-mcp:
     <<: *safe
-    build: &mcp ${MCP_SRC:-https://github.com/tsutsumi389/nakamise-mcp.git#5bfce405724fe2e905dba001568bb5b8b1b51050}
+    build: &mcp ${MCP_SRC:-https://github.com/tsutsumi389/nakamise-mcp.git#63d075c2e9789da2eb2bb51487d7875a06e8ab39}
     restart: on-failure
     environment: &mcp-env
       KIND: seller

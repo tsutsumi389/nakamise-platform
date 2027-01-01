@@ -337,7 +337,7 @@ services:
   # 商品の検索と、関連する商品。
   search:
     <<: *service
-    build: ${SEARCH_SRC:-https://github.com/tsutsumi389/nakamise-search.git#ee15859f797ce2339d608161ceff67d3b5c43c8b}
+    build: ${SEARCH_SRC:-https://github.com/tsutsumi389/nakamise-search.git#9eac03f39095c8952a076b272df7e9ac707abb6d}
     environment:
       <<: *env
       DATABASE_URL: postgres://search:local-only@postgres:5432/search
@@ -368,7 +368,7 @@ services:
   storefront:
     <<: *safe
     read_only: false # Next.js が、画面の写しを自分の場所に書く
-    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#768716831c409acf876b8b45c7657c8584c0a6f3}
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#a618e302d60d0b1d51ba25f48863e313f67382a9}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080

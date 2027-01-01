@@ -61,3 +61,26 @@ func TestSuggestWhileTyping(t *testing.T) {
 		t.Errorf("ほかのサイトから使えます: %d", code)
 	}
 }
+
+// 言葉に合う特集と店舗が商品の上に出て、店舗のページではその店舗の中だけを探すことを確かめる。
+func TestSearchPlacesAndInShop(t *testing.T) {
+	t.Parallel()
+	eventually(t, "言葉に合う特集", 15*time.Second, func() (bool, error) {
+		_, body := page(t, "/?q="+url.QueryEscape("贈り物"))
+		return strings.Contains(body, "ありがとうを届ける、小さな贈り物"), nil
+	})
+	var shop string
+	eventually(t, "言葉に合う店舗", 15*time.Second, func() (bool, error) {
+		_, body := page(t, "/?q="+url.QueryEscape("花川"))
+		_, list, _ := strings.Cut(body, `class="places"`)
+		_, rest, ok := strings.Cut(list, `href="/shops/`)
+		shop, _, _ = strings.Cut(rest, `"`)
+		return ok, nil
+	})
+	if _, body := page(t, "/shops/"+shop+"?q="+url.QueryEscape("手ぬぐい")); !strings.Contains(body, "輪つなぎの手ぬぐい") || strings.Contains(body, "水玉の巾着") {
+		t.Error("店舗の中の検索で、言葉に合う商品だけが出ません")
+	}
+	if _, body := page(t, "/shops/"+shop+"?q="+url.QueryEscape("茶碗")); strings.Contains(body, "波もようの茶碗") || !strings.Contains(body, "この店舗には、合う商品が見つかりませんでした") {
+		t.Error("店舗の中の検索に、ほかの店舗の商品が出ます")
+	}
+}

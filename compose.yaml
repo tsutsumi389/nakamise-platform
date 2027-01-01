@@ -337,7 +337,7 @@ services:
   # 商品の検索と、関連する商品。
   search:
     <<: *service
-    build: ${SEARCH_SRC:-https://github.com/tsutsumi389/nakamise-search.git#9eac03f39095c8952a076b272df7e9ac707abb6d}
+    build: ${SEARCH_SRC:-https://github.com/tsutsumi389/nakamise-search.git#cf4e3dd2ff36e15611ff4c2c8c46cdcf9553136c}
     environment:
       <<: *env
       DATABASE_URL: postgres://search:local-only@postgres:5432/search
@@ -368,7 +368,7 @@ services:
   storefront:
     <<: *safe
     read_only: false # Next.js が、画面の写しを自分の場所に書く
-    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#a618e302d60d0b1d51ba25f48863e313f67382a9}
+    build: ${STOREFRONT_SRC:-https://github.com/tsutsumi389/nakamise-storefront.git#b04dd6bafda71435670bf9a949bfea826e01fd55}
     restart: on-failure
     environment:
       API_URL: http://gateway:8080
@@ -402,7 +402,7 @@ services:
   # AIが出店者の仕事をするための入口（MCP）。
   seller-mcp:
     <<: *safe
-    build: &mcp ${MCP_SRC:-https://github.com/tsutsumi389/nakamise-mcp.git#66257ce716377465b9df1fb4300a4b711f53412e}
+    build: &mcp ${MCP_SRC:-https://github.com/tsutsumi389/nakamise-mcp.git#c082cfe2e8012db520c4cce8bba4194514bd4599}
     restart: on-failure
     environment: &mcp-env
       KIND: seller

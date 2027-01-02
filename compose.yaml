@@ -337,7 +337,7 @@ services:
   # 商品の検索と、関連する商品。
   search:
     <<: *service
-    build: ${SEARCH_SRC:-https://github.com/tsutsumi389/nakamise-search.git#cf4e3dd2ff36e15611ff4c2c8c46cdcf9553136c}
+    build: ${SEARCH_SRC:-https://github.com/tsutsumi389/nakamise-search.git#412c2dd457347ac18e068f54cc2ecf44dc1523c6}
     environment:
       <<: *env
       DATABASE_URL: postgres://search:local-only@postgres:5432/search

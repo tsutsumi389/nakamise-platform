@@ -43,6 +43,9 @@ http:
     search:
       rule: PathPrefix(`/nakamise.search.v1.SearchService/`)
       service: search
+    search-word:
+      rule: PathPrefix(`/nakamise.search.v1.WordService/`)
+      service: search
     support:
       rule: PathPrefix(`/nakamise.support.v1.SupportService/`)
       service: support

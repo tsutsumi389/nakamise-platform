@@ -76,6 +76,7 @@ type Clients struct {
 	Experiments  analyticsv1connect.ExperimentServiceClient
 	Promotion    promotionv1connect.PromotionServiceClient
 	Search       searchv1connect.SearchServiceClient
+	Words        searchv1connect.WordServiceClient
 	Support      supportv1connect.SupportServiceClient
 
 	session *session
@@ -146,6 +147,7 @@ func login(ctx context.Context, screen, email string) (Clients, error) {
 		Experiments:  analyticsv1connect.NewExperimentServiceClient(http.DefaultClient, Gateway, auth),
 		Promotion:    promotionv1connect.NewPromotionServiceClient(http.DefaultClient, Gateway, auth),
 		Search:       searchv1connect.NewSearchServiceClient(http.DefaultClient, Gateway, auth),
+		Words:        searchv1connect.NewWordServiceClient(http.DefaultClient, Gateway, auth),
 		Support:      supportv1connect.NewSupportServiceClient(http.DefaultClient, Gateway, auth),
 		session:      s,
 	}, nil
